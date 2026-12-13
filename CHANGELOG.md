@@ -16,6 +16,7 @@ Tracks ZashPOS changes only, in Keep a Changelog style. Upstream NexoPOS notes s
 - ZashDine Phase 2c follow-up: table-picker race notice survives availability refresh (selection cleared until a free table is chosen again), popup shells stay within the viewport on tablet sizes, and Playwright covers empty/retry/race/dismiss/note-cancel error paths.
 
 ### Fixed
+- Store cashiers can open the orders list and reprint a sale or refund receipt. Fresh installs and existing databases grant `nexopos.read.orders`. Creating, updating, deleting, and refunding an order stay on their existing permissions.
 - Fresh install keeps Cash as the first payment type. The standalone PDQ row is created earlier by an update migration, so it now sorts after Cash, bank and customer account. A priority a store already set is left as it is.
 - `ns:setup` and the test reset no longer rewrite `.env` comments or replace `SESSION_COOKIE` and `APP_KEY` when those values already exist. Artisan commands and the installer ignore the 60-second installed cache, so a wiped database can be set up immediately. New users get the user role (or the store customer role) when `ns_registration_role` is unset.
 - Fresh install now runs `database/migrations/update` instead of marking those files executed. A new database matches an upgraded one: store cashiers receive `nexopos.use.registers`, `nexopos_orders_payments.reference` exists, and administrators receive every `nexopos.cart.*` permission (C-1, C-2, M-8).

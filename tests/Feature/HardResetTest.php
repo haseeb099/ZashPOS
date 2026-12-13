@@ -56,6 +56,7 @@ class HardResetTest extends TestCase
         $cashier = Role::namespace( Role::STORECASHIER );
         $this->assertNotNull( $cashier );
         $this->assertTrue( $cashier->permissions()->where( 'namespace', 'nexopos.use.registers' )->exists() );
+        $this->assertTrue( $cashier->permissions()->where( 'namespace', 'nexopos.read.orders' )->exists() );
 
         $admin = Role::namespace( Role::ADMIN );
         $this->assertNotNull( $admin );

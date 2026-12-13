@@ -14,6 +14,7 @@ $storeCashier->addPermissions( [ 'read.dashboard' ] );
 $storeCashier->addPermissions( Permission::includes( '.profile' )->get()->map( fn( $permission ) => $permission->namespace ) );
 $storeCashier->addPermissions( Permission::whereIn( 'namespace', [
     'nexopos.create.orders',
+    'nexopos.read.orders',
     'nexopos.update.orders',
     'nexopos.void.orders',
     'nexopos.refund.orders',

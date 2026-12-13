@@ -114,6 +114,7 @@
       <file>./tests/Feature/ResetUserStatsTest.php</file>
       <file>./tests/Feature/ScaleBarcodeTest.php</file>
       <file>./tests/Feature/StoreCashierCategoryPermissionTest.php</file>
+      <file>./tests/Feature/StoreCashierOrderPermissionTest.php</file>
       <file>./tests/Feature/StoreCashierRegisterPermissionTest.php</file>
       <file>./tests/Feature/TestLowStockProducts.php</file>
       <file>./tests/Feature/TestNsRacksManagerTransferToInventory.php</file>
