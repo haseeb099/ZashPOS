@@ -1,4 +1,5 @@
 <?php
+use App\Classes\Currency;
 use App\Classes\Hook;
 use App\Models\PaymentType;
 use App\Services\OrdersService;

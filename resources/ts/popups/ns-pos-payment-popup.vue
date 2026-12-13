@@ -12,7 +12,7 @@ import nsPosLoadingPopupVue from './ns-pos-loading-popup.vue';
 import samplePaymentVue from '~/pages/dashboard/pos/payments/sample-payment.vue';
 import nsSelectPopupVue from './ns-select-popup.vue';
 import { nsCurrency, nsRawCurrency } from '~/filters/currency';
-import { ref } from 'vue';
+import { shouldShowPaymentRulesUnavailable } from '~/libraries/payment-rules-availability.js';
 import { nsConfirmPopup } from '~/components/components';
 import { HttpStatusResponse } from '~/interfaces/http-status-response';
 
@@ -41,6 +41,9 @@ export default {
 
             return POS.hasValidCustomerPaymentRules( this.order );
         },
+        showUnavailablePaymentRules() {
+            return shouldShowPaymentRulesUnavailable( this.order, this.hasCustomerPaymentRules );
+        },
         expectedPayment() {
             if ( ! this.hasCustomerPaymentRules ) {
                 return null;
@@ -52,8 +55,14 @@ export default {
     },
     mounted() {
         this.orderSubscription          =   POS.order.subscribe( order => {
-            this.order  =   ref( order );
+            this.order  =   order;
         });
+        this.closeAfterSubmit = () => {
+            if ( this.popup ) {
+                this.popup.close();
+            }
+        };
+        nsHooks.addAction( 'ns-order-submit-successful', 'ns-pos-payment-close', this.closeAfterSubmit );
 
         this.activePaymentSubscription  =   POS.selectedPaymentType.subscribe( activePayment => {
             this.activePayment = activePayment;
@@ -73,6 +82,7 @@ export default {
         nsHooks.doAction( 'ns-pos-payment-mounted', this );
     },
     unmounted() {
+        nsHooks.removeAction( 'ns-order-submit-successful', 'ns-pos-payment-close' );
         this.activePaymentSubscription.unsubscribe();
         this.paymentTypesSubscription.unsubscribe();
         this.orderSubscription.unsubscribe();
@@ -321,7 +331,7 @@ export default {
                         <ns-button v-if="order.tendered >= order.total && hasCustomerPaymentRules" @click="submitOrder()" :type="order.tendered >= order.total ? 'success' : 'info'">
                             <span ><i class="las la-cash-register"></i> {{ __( 'Submit Payment' ) }}</span>
                         </ns-button>
-                        <ns-button v-if="order.tendered >= order.total && ! hasCustomerPaymentRules" disabled :type="'info'">
+                        <ns-button v-if="showUnavailablePaymentRules" disabled :type="'info'">
                             <span><i class="las la-exclamation-triangle"></i> {{ __( 'Payment rules unavailable' ) }}</span>
                         </ns-button>
                         <div v-if="order.tendered < order.total" class="flex -mx-2">
@@ -329,7 +339,7 @@ export default {
                                 <ns-button v-if="order.tendered === 0 && hasCustomerPaymentRules" @click="submitOrder({ payment_status: 'unpaid' })" :type="order.tendered >= order.total ? 'success' : 'info'">
                                     <span><i class="las la-bookmark"></i> {{ __( 'Layaway' ) }} &mdash; {{ nsCurrency( expectedPayment ) }}</span>
                                 </ns-button>
-                                <ns-button v-if="order.tendered === 0 && ! hasCustomerPaymentRules" disabled :type="'info'">
+                                <ns-button v-if="order.tendered === 0 && order.customer && ! hasCustomerPaymentRules" disabled :type="'info'">
                                     <span><i class="las la-exclamation-triangle"></i> {{ __( 'Payment rules unavailable' ) }}</span>
                                 </ns-button>
                                 <ns-button v-if="order.tendered > 0 && hasCustomerPaymentRules" @click="submitOrder({ payment_status: 'unpaid' })" type="info">

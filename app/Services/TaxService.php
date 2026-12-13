@@ -446,31 +446,37 @@ class TaxService
         $type = $orderProduct->tax_type ?: ns()->option->get( 'ns_pos_tax_type' );
 
         /**
-         * if the tax group is not defined,
-         * then probably it's not assigned to the product.
+         * Product tax is computed from the catalog tax group and the unit price.
+         * Client-sent gross/net values are ignored so a stale POS payload cannot zero the tax.
          */
-        if ( $taxGroup instanceof TaxGroup ) {
-            if ( ! isset( $productArray[ 'price_gross' ] ) ) {
-                $orderProduct->price_gross = $this->getPriceWithTaxUsingGroup(
-                    type: $type,
-                    price: $orderProduct->filterAttribute( 'price_net', $productArray ),
-                    group: $taxGroup
-                );
+        if ( $taxGroup instanceof TaxGroup && $type !== 'disabled' && $type !== null && $type !== '' ) {
+            $unitPrice = (float) $orderProduct->filterAttribute( 'unit_price', $productArray );
+
+            if ( $type === 'exclusive' ) {
+                $orderProduct->price_net = $this->currency->define( $unitPrice )->rounded();
+                $orderProduct->price_gross = $this->currency->define(
+                    $this->getPriceWithTaxUsingGroup(
+                        type: 'exclusive',
+                        price: $unitPrice,
+                        group: $taxGroup
+                    )
+                )->rounded();
             } else {
-                $orderProduct->price_gross = $productArray[ 'price_gross' ];
+                $orderProduct->price_gross = $this->currency->define( $unitPrice )->rounded();
+                $orderProduct->price_net = $this->currency->define(
+                    $this->getPriceWithoutTaxUsingGroup(
+                        type: 'inclusive',
+                        price: $unitPrice,
+                        group: $taxGroup
+                    )
+                )->rounded();
             }
 
-            if ( ! isset( $productArray[ 'price_net' ] ) ) {
-                $orderProduct->price_net = $this->getPriceWithoutTaxUsingGroup(
-                    type: $type,
-                    price: $orderProduct->filterAttribute( 'price_gross', $productArray ),
-                    group: $taxGroup
-                );
-            } else {
-                $orderProduct->price_net = $productArray[ 'price_net' ];
-            }
-
-            $orderProduct->tax_value = ( $orderProduct->price_gross - $orderProduct->price_net ) * $orderProduct->quantity;
+            $orderProduct->tax_value = $this->currency
+                ->define( $orderProduct->price_gross )
+                ->subtractBy( $orderProduct->price_net )
+                ->multiplyBy( (float) $orderProduct->quantity )
+                ->rounded();
         }
 
         $orderProduct->discount = $discount;
@@ -478,18 +484,18 @@ class TaxService
         $orderProduct->total_price_net = ns()->currency
             ->fresh( $orderProduct->price_net )
             ->multiplyBy( $orderProduct->quantity )
-            ->get();
+            ->rounded();
 
         $orderProduct->total_price = ns()->currency
             ->fresh( $orderProduct->filterAttribute( 'unit_price', $productArray ) )
             ->subtractBy( $discount )
             ->multiplyBy( $orderProduct->quantity )
-            ->toFloat();
+            ->rounded();
 
         $orderProduct->total_price_gross = ns()->currency
             ->fresh( $orderProduct->price_gross )
             ->multiplyBy( $orderProduct->quantity )
-            ->get();
+            ->rounded();
 
         return $orderProduct;
     }

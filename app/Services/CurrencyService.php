@@ -49,9 +49,11 @@ class CurrencyService
         $this->currency_symbol = $currency_symbol ?? self::$_currency_symbol;
         $this->currency_position = $currency_position ?? self::$_currency_position;
         $this->decimal_precision = $decimal_precision ?? self::$_decimal_precision;
-        $this->decimal_separator = $decimal_separator ?? self::$_decimal_separator;
+        $decimalSeparator = $decimal_separator ?? self::$_decimal_separator;
+        $thousandSeparator = $thousand_separator ?? self::$_thousand_separator;
+        $this->decimal_separator = ( $decimalSeparator === null || $decimalSeparator === '' ) ? '.' : $decimalSeparator;
         $this->prefered_currency = $prefered_currency ?? self::$_prefered_currency;
-        $this->thousand_separator = $thousand_separator ?? self::$_thousand_separator;
+        $this->thousand_separator = ( $thousandSeparator === null || $thousandSeparator === '' ) ? ',' : $thousandSeparator;
 
         $this->value = BigDecimal::of( $value );
     }
@@ -310,5 +312,20 @@ class CurrencyService
     public function toFloat(): float
     {
         return $this->value->dividedBy( 1, self::$_decimal_precision, RoundingMode::HALF_UP )->toFloat();
+    }
+
+    /**
+     * Half-up amount at the configured currency precision.
+     * Order totals, discounts, tax and receipts use this so stored money matches what is displayed.
+     */
+    public function rounded(): float
+    {
+        $scale = app( Options::class )->get( 'ns_currency_precision', $this->decimal_precision );
+
+        if ( $scale === null || $scale === '' ) {
+            $scale = $this->decimal_precision ?? 2;
+        }
+
+        return (float) (string) $this->value->dividedBy( 1, max( 0, (int) $scale ), RoundingMode::HALF_UP );
     }
 }

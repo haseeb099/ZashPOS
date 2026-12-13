@@ -175,8 +175,8 @@ class AppServiceProvider extends ServiceProvider
             return new CurrencyService(
                 0, [
                     'decimal_precision' => $options->get( 'ns_currency_precision', 0 ),
-                    'decimal_separator' => $options->get( 'ns_currency_decimal_separator', ',' ),
-                    'thousand_separator' => $options->get( 'ns_currency_thousand_separator', '.' ),
+                    'decimal_separator' => ( $separator = $options->get( 'ns_currency_decimal_separator', '.' ) ) === '' || $separator === null ? '.' : $separator,
+                    'thousand_separator' => ( $thousands = $options->get( 'ns_currency_thousand_separator', ',' ) ) === '' || $thousands === null ? ',' : $thousands,
                     'currency_position' => $options->get( 'ns_currency_position', 'before' ),
                     'currency_symbol' => $options->get( 'ns_currency_symbol' ),
                     'currency_iso' => $options->get( 'ns_currency_iso' ),

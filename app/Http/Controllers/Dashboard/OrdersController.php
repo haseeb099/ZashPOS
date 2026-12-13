@@ -318,6 +318,8 @@ class OrdersController extends DashboardController
         $order->load( 'user' );
         $order->load( 'settings' );
         $order->load( 'tax_group' );
+        $order->load( 'refunds' );
+        $order->load( 'taxes' );
 
         return View::make( 'pages.dashboard.orders.templates.receipt', [
             'order' => $order,

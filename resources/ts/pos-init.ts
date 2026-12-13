@@ -1239,14 +1239,9 @@ export class POS {
         return nsHttpClient[method](`/api/orders${order.id !== undefined ? '/' + order.id : ''}`, order)
             .subscribe({
                 next: result => {
+                    nsHooks.doAction('ns-order-submit-successful', result);
                     resolve(result);
                     this.reset();
-
-                    /**
-                     * will trigger an acction when
-                     * the order has been successfully submitted
-                     */
-                    nsHooks.doAction('ns-order-submit-successful', result);
 
                     this._isSubmitting = false;
 

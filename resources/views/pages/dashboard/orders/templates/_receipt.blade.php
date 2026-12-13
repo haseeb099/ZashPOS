@@ -15,6 +15,18 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
             <img src="{{ ns()->option->get( 'ns_invoice_receipt_logo' ) }}" alt="{{ ns()->option->get( 'ns_store_name' ) }}">
             @endif
         </div>
+        <div class="px-2 pt-2 text-center text-sm text-gray-800">
+            @if ( ! empty( ns()->option->get( 'ns_store_address' ) ) )
+            <div>{{ ns()->option->get( 'ns_store_address' ) }}</div>
+            @endif
+            @if ( ! empty( ns()->option->get( 'ns_store_city' ) ) )
+            <div>{{ ns()->option->get( 'ns_store_city' ) }}</div>
+            @endif
+            <div>{{ __( 'Order' ) }}: {{ $order->code }}</div>
+            <div>{{ __( 'Date' ) }}: {{ ns()->date->getFormatted( $order->created_at ) }}</div>
+            <div>{{ __( 'Customer' ) }}: {{ trim( ( $order->customer->first_name ?? '' ) . ' ' . ( $order->customer->last_name ?? '' ) ) }}</div>
+            <div>{{ __( 'Cashier' ) }}: {{ $order->user->username ?? __( 'N/A' ) }}</div>
+        </div>
         <div class="p-2 border-b border-gray-700">
             <div class="flex flex-wrap -mx-2 text-sm">
                 <div class="px-2 w-1/2">
@@ -45,7 +57,7 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
                     @endforeach
                 </tbody>
                 <tbody>
-                    @if( $pos_vat === 'products_vat' )
+                    @if( $pos_vat === 'products_vat' || (float) $order->products_tax_value > 0 )
                         @if( $prefered_price === 'net_prices' )
                         <tr>
                             <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Product Taxes' ) }}</td>
@@ -138,7 +150,7 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
                         <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $order->tendered ) }}</td>
                     </tr>
                     @if ( in_array( $order->payment_status, [ 'refunded', 'partially_refunded' ]) )
-                        @foreach( $order->refund as $refund )
+                        @foreach( $order->refunds ?? [] as $refund )
                         <tr>
                             <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Refunded' ) }}</td>
                             <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( - $refund->total ) }}</td>
