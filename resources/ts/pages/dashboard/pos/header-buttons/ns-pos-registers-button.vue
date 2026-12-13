@@ -27,7 +27,28 @@ export default {
     methods: {
         __,
 
+        chooseRegister() {
+            return new Promise( ( resolve, reject ) => {
+                Popup.show( nsPosCashRegistersPopupVue, { resolve, reject }, {
+                    closeOnOverlayClick: false,
+                } );
+            } );
+        },
         async openRegisterOptions() {
+            if ( POS.get( 'register' ) === undefined ) {
+                try {
+                    const response = await this.chooseRegister();
+                    POS.set( 'register', response.data.register );
+                    this.setRegister( response.data.register );
+                } catch ( error ) {
+                    if ( error && Object.keys( error ).length > 0 ) {
+                        nsSnackBar.error( error.message );
+                    }
+                }
+
+                return;
+            }
+
             try {
                 const response  =   await new Promise( ( resolve, reject ) => {
                     Popup.show( nsPosCashRegistersOptionsPopupVue, { resolve, reject })
@@ -57,10 +78,7 @@ export default {
                         const register = POS.get( 'register' );
 
                         if ( register === undefined ) {
-                            return Popup.show( nsPosCashRegistersPopupVue, { resolve, reject }, {
-                                closeOnOverlayClick: false,
-                                interactivePriority: 100,
-                            });
+                            return this.chooseRegister().then( resolve, reject );
                         }
 
                         resolve({ data: { register } });

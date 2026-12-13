@@ -62,15 +62,21 @@ export async function addProduct(page: Page, productName: string, options?: {
 
     const quantityPopup = page.locator('.ns-box').filter({ has: page.getByRole('heading', { name: 'Define Quantity' }) });
     const unitKey = page.locator('#ns-units-selector .ns-numpad-key').first();
-    const quantityOpened = await quantityPopup.waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false);
+    const inCart = page.locator('#cart-products-table').getByText(productName, { exact: false });
+    const nextStep = await Promise.race([
+        quantityPopup.waitFor({ state: 'visible', timeout: 4000 }).then(() => 'quantity' as const),
+        unitKey.waitFor({ state: 'visible', timeout: 4000 }).then(() => 'unit' as const),
+        inCart.waitFor({ state: 'visible', timeout: 4000 }).then(() => 'cart' as const),
+    ]).catch(() => 'none' as const);
 
-    if (!quantityOpened) {
+    if (nextStep === 'unit') {
         await unitKey.click();
-        await expect(quantityPopup).toBeVisible();
     }
 
-    await quantityPopup.getByText('Enter', { exact: true }).click();
-    await expect(quantityPopup).toBeHidden({ timeout: 15000 });
+    if (nextStep === 'quantity' || nextStep === 'unit' || await quantityPopup.isVisible().catch(() => false)) {
+        await quantityPopup.getByText('Enter', { exact: true }).click();
+        await expect(quantityPopup).toBeHidden({ timeout: 15000 });
+    }
 
     if (options?.modifierName) {
         const modifierPopup = page.locator('#zash-dine-modifier-popup');

@@ -44,9 +44,24 @@ const nsPopups      =   createApp({
     mounted() {
         nsState.subscribe( state => {
             if ( state.popups !== undefined ) {
-                document.body.focus();
-                this.popups     =   shallowRef( state.popups );
+                const next = Array.isArray( state.popups ) ? state.popups.filter( Boolean ) : [];
+                this.popups.splice( 0, this.popups.length, ...next );
                 this.$forceUpdate();
+
+                if ( next.length === 0 ) {
+                    this.$nextTick( () => {
+                        if ( this.popups.length !== 0 ) {
+                            return;
+                        }
+
+                        const root = document.body?.querySelector( 'div' );
+
+                        if ( root instanceof HTMLElement ) {
+                            root.style.filter = '';
+                            root.style.pointerEvents = '';
+                        }
+                    } );
+                }
             }
         });
     },

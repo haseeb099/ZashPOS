@@ -41,14 +41,21 @@ export default {
 
         popupResolver,
 
+        registerHolder( register ) {
+            const cashier = register?.cashier || {};
+
+            return register?.used_by_username
+                || cashier.username
+                || [ cashier.first_name, cashier.last_name ].filter( Boolean ).join( ' ' );
+        },
         async selectRegister( register ) {
             if ( register.status === 'opened' || register.status === 'in-use' ) {
-                const name = register.used_by_username || register.cashier?.username;
+                const name = this.registerHolder( register );
                 const message = name
                     ? __( 'This register is already open. {name} has it open.' ).replace( '{name}', name )
-                    : __( 'This register is already open.' );
+                    : __( 'This register is already open by another cashier.' );
 
-                return nsSnackBar.error( message );
+                return nsSnackBar.error( message, __( 'OK' ), { duration: 8000 } );
             }
 
             if ( register.status !== 'closed' ) {
@@ -143,6 +150,7 @@ export default {
                         <i class="las la-cash-register text-6xl"></i>
                         <h3 class="text-semibold text-center">{{ register.name }}</h3>
                         <span class="text-sm">({{ register.status_label }})</span>
+                        <span v-if="registerHolder( register )" class="text-xs text-center">{{ registerHolder( register ) }}</span>
                     </div>
                 </div>
                 <div v-if="registers.length === 0" class="p-2 alert text-white">

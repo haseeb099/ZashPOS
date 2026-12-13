@@ -126,7 +126,9 @@ export class Popup {
 
         const container = popup?.hash ? document.querySelector( `#${popup.hash}` ) : null;
 
-        if ( container ) {
+        if ( container instanceof HTMLElement ) {
+            container.style.pointerEvents = 'none';
+            container.setAttribute( 'focused', 'false' );
             container.classList.remove( 'is-popup' );
         }
 

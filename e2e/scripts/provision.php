@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use App\Models\CustomerGroup;
+use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductUnitQuantity;
 use App\Models\Role;
@@ -16,6 +17,12 @@ $cashier = Role::namespace( Role::STORECASHIER );
 
 if ( ! $cashier instanceof Role ) {
     throw new RuntimeException( 'Store cashier role is missing.' );
+}
+
+$useRegisters = Permission::namespace( 'nexopos.use.registers' );
+
+if ( $useRegisters instanceof Permission ) {
+    $cashier->addPermissions( $useRegisters );
 }
 
 $waiter = Role::query()->firstOrNew( ['namespace' => 'zashdine.e2e.waiter'] );

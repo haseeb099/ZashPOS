@@ -46,7 +46,7 @@ test('unpaid orders are blocked only when the setting is off', () => {
     assert.equal(allowsUnpaidOrders(false), false);
 });
 
-test('the register picker stays above a dialog opened after it', () => {
+test('a dialog opened after the register picker receives the clicks', () => {
     const popups = [
         { config: { interactivePriority: 100 } },
         { config: {} },
@@ -54,9 +54,9 @@ test('the register picker stays above a dialog opened after it', () => {
     const register = popupLayerStyle(popups[0], 0, popups);
     const later = popupLayerStyle(popups[1], 1, popups);
 
-    assert.ok(register.zIndex > later.zIndex);
-    assert.equal(register.pointerEvents, 'auto');
-    assert.equal(later.pointerEvents, 'none');
+    assert.ok(later.zIndex > register.zIndex);
+    assert.equal(register.pointerEvents, 'none');
+    assert.equal(later.pointerEvents, 'auto');
 });
 
 test('ordinary popups leave clicks on the latest dialog', () => {
