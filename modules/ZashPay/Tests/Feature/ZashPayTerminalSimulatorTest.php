@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\PaymentType;
 use App\Models\Role;
+use App\Models\Unit;
 use App\Services\ModulesService;
 use App\Services\UpdateService;
 use Illuminate\Http\JsonResponse;
@@ -461,9 +462,27 @@ final class ZashPayTerminalSimulatorTest extends TestCase
         $this->shouldMakePayment = false;
         $this->count = 1;
 
+        $unit = Unit::query()->first();
+        $this->assertNotNull( $unit );
+
+        /**
+         * A random catalog line plus inclusive tax can leave a total that is
+         * not an exact minor unit. Settlement pays the rounded balance, and
+         * the order is then partially paid. This line is 10.00 with no tax
+         * and no shipping, so the approved amount matches the payable total.
+         */
         $responses = $this->processOrders( [
             'coupons' => [],
             'payments' => [],
+            'shipping' => 0,
+            'products' => [
+                [
+                    'name' => 'ZashPay settlement item',
+                    'quantity' => 1,
+                    'unit_price' => 10,
+                    'unit_id' => $unit->id,
+                ],
+            ],
         ] );
 
         $orderId = $responses[0]['order-creation']['data']['order']['id'] ?? null;
