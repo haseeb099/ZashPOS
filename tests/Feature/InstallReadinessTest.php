@@ -233,6 +233,9 @@ class InstallReadinessTest extends TestCase
 
     public function test_demo_seeder_and_provider_seeder_create_sellable_records(): void
     {
+        ns()->option->set( 'ns_store_address', '' );
+        ns()->option->set( 'ns_store_phone', '' );
+
         $this->seed( FirstCustomerDemoSeeder::class );
         $this->seed( FirstCustomerDemoSeeder::class );
         $this->seed( FirstExampleProviderSeeder::class );
@@ -248,8 +251,16 @@ class InstallReadinessTest extends TestCase
         $this->assertTrue( $cashier->roles()->where( 'namespace', Role::STORECASHIER )->exists() );
 
         $jane = Customer::withoutGlobalScopes()->where( 'email', 'jane@zashpos.test' )->first();
+        $walkIn = Customer::query()->where( 'email', SetupService::WALK_IN_EMAIL )->first();
         $this->assertNotNull( $jane );
-        $this->assertSame( (string) $jane->id, (string) ns()->option->get( 'ns_customers_default' ) );
+        $this->assertSame( 'Jane', $jane->first_name );
+        $this->assertNotNull( $walkIn );
+        $this->assertSame( 'Walk-in', $walkIn->first_name );
+        $this->assertSame( 'Customer', $walkIn->last_name );
+        $this->assertNotSame( (string) $jane->id, (string) $walkIn->id );
+        $this->assertSame( (string) $walkIn->id, (string) ns()->option->get( 'ns_customers_default' ) );
+        $this->assertSame( FirstCustomerDemoSeeder::STORE_ADDRESS, ns()->option->get( 'ns_store_address' ) );
+        $this->assertSame( FirstCustomerDemoSeeder::STORE_PHONE, ns()->option->get( 'ns_store_phone' ) );
         $this->assertSame( 'no', ns()->option->get( 'ns_pos_action_permission_enabled' ) );
     }
 

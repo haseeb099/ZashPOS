@@ -17,12 +17,17 @@ use App\Models\Unit;
 use App\Models\UnitGroup;
 use App\Models\User;
 use App\Services\ProductService;
+use App\Services\SetupService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class FirstCustomerDemoSeeder extends Seeder
 {
+    public const STORE_ADDRESS = '12 Market Street';
+
+    public const STORE_PHONE = '020 7946 0991';
+
     /**
      * A small catalog a cashier can sell on a fresh install.
      */
@@ -42,17 +47,19 @@ class FirstCustomerDemoSeeder extends Seeder
         $unit = $this->pieceUnit( $admin );
         $taxGroup = $this->taxGroup( $admin );
 
-        $customerGroup = CustomerGroup::query()->firstOrNew( [ 'name' => 'Retail' ] );
+        $customerGroup = CustomerGroup::query()->where( 'name', 'Retail' )->first() ?? new CustomerGroup;
         $customerGroup->name = 'Retail';
         $customerGroup->description = 'Walk-in retail customers.';
         $customerGroup->author_id = $customerGroup->author_id ?: $admin->id;
         $customerGroup->save();
 
-        $customer = $this->customer( $admin, $customerGroup );
+        $jane = $this->customer( $admin, $customerGroup );
+        $walkIn = app( SetupService::class )->ensureWalkInCustomer( $admin );
         $this->cashier( $admin );
         $this->register( $admin );
         $this->products( $admin, $category, $unit, $taxGroup );
-        $this->posDefaults( $customer, $customerGroup );
+        $this->posDefaults( $walkIn, $jane, $customerGroup );
+        $this->storeContact();
 
         if ( PaymentType::query()->where( 'identifier', 'cash-payment' )->doesntExist() ) {
             throw new \RuntimeException( 'Default payment types are missing. Run ns:setup before the demo seeder.' );
@@ -163,15 +170,17 @@ class FirstCustomerDemoSeeder extends Seeder
     /**
      * Point the POS at the walk-in customer and keep the admin-password
      * permission prompt off. A missing default customer makes the POS show
-     * a blocking notice over the register picker.
+     * a blocking notice over the register picker. Jane Doe is a sample
+     * customer and must not stay the default after an earlier demo run.
      */
-    private function posDefaults( Customer $customer, CustomerGroup $group ): void
+    private function posDefaults( Customer $walkIn, Customer $jane, CustomerGroup $group ): void
     {
         $options = ns()->option;
         $defaultCustomer = $options->get( 'ns_customers_default' );
+        $pointsAtJane = (string) $defaultCustomer === (string) $jane->id;
 
-        if ( $defaultCustomer === null || $defaultCustomer === false || $defaultCustomer === '' || $defaultCustomer === 'no' ) {
-            $options->set( 'ns_customers_default', $customer->id );
+        if ( in_array( $defaultCustomer, [ null, false, '', 'no' ], true ) || $pointsAtJane ) {
+            $options->set( 'ns_customers_default', $walkIn->id );
         }
 
         $defaultGroup = $options->get( 'ns_customers_default_group' );
@@ -182,6 +191,23 @@ class FirstCustomerDemoSeeder extends Seeder
 
         if ( $options->get( 'ns_pos_action_permission_enabled' ) === null || $options->get( 'ns_pos_action_permission_enabled' ) === '' ) {
             $options->set( 'ns_pos_action_permission_enabled', 'no' );
+        }
+    }
+
+    /**
+     * Receipts read ns_store_address and ns_store_phone. Fill them only
+     * when the store has not already set a value.
+     */
+    private function storeContact(): void
+    {
+        $options = ns()->option;
+
+        if ( in_array( $options->get( 'ns_store_address' ), [ null, false, '' ], true ) ) {
+            $options->set( 'ns_store_address', self::STORE_ADDRESS );
+        }
+
+        if ( in_array( $options->get( 'ns_store_phone' ), [ null, false, '' ], true ) ) {
+            $options->set( 'ns_store_phone', self::STORE_PHONE );
         }
     }
 

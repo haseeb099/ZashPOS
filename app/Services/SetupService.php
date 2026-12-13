@@ -3,7 +3,10 @@
 namespace App\Services;
 
 use App\Events\UserAfterActivationSuccessfulEvent;
+use App\Models\Customer;
+use App\Models\CustomerGroup;
 use App\Models\PaymentType;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserAttribute;
 use Illuminate\Http\Request;
@@ -15,6 +18,8 @@ use Illuminate\Support\Str;
 
 class SetupService
 {
+    public const WALK_IN_EMAIL = 'walkin@zashpos.test';
+
     public Options $options;
 
     /**
@@ -269,10 +274,56 @@ class SetupService
             $this->options->set( 'ns_store_name', $storeName );
         }
 
+        $walkIn = $this->ensureWalkInCustomer( $user );
+
+        if ( in_array( $this->options->get( 'ns_customers_default' ), [ null, false, '', 'no' ], true ) ) {
+            $this->options->set( 'ns_customers_default', $walkIn->id );
+        }
+
+        if ( in_array( $this->options->get( 'ns_customers_default_group' ), [ null, false, '', 'no' ], true ) ) {
+            $this->options->set( 'ns_customers_default_group', $walkIn->group_id );
+        }
+
         return [
             'status' => 'success',
             'message' => __( 'ZashPOS has been successfully installed.' ),
         ];
+    }
+
+    /**
+     * The POS attributes a sale to ns_customers_default when nobody
+     * picks a customer. A fresh install needs a nameless walk-in record
+     * for that, separate from any sample customer.
+     */
+    public function ensureWalkInCustomer( User $author ): Customer
+    {
+        $group = CustomerGroup::query()->where( 'name', 'Walk-in' )->first() ?? new CustomerGroup;
+        $group->name = 'Walk-in';
+        $group->description = $group->description ?: 'Customers who are not registered.';
+        $group->author_id = $group->author_id ?: $author->id;
+        $group->save();
+
+        $customer = Customer::withoutGlobalScopes()->where( 'email', self::WALK_IN_EMAIL )->first()
+            ?? Customer::withoutGlobalScopes()->where( 'username', 'walkin' )->first()
+            ?? new Customer;
+
+        $customer->username = $customer->username ?: 'walkin';
+        $customer->first_name = 'Walk-in';
+        $customer->last_name = 'Customer';
+        $customer->email = self::WALK_IN_EMAIL;
+        $customer->password = $customer->password ?: Hash::make( Str::random( 32 ) );
+        $customer->active = true;
+        $customer->group_id = $group->id;
+        $customer->author_id = $customer->author_id ?: $author->id;
+        $customer->save();
+
+        $user = User::query()->find( $customer->id );
+
+        if ( $user instanceof User ) {
+            $user->assignRole( Role::STORECUSTOMER );
+        }
+
+        return $customer->fresh() ?? $customer;
     }
 
     public function createDefaultAccounting()

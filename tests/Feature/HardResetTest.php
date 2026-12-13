@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Classes\Schema as NsSchema;
+use App\Models\Customer;
 use App\Models\Option;
 use App\Models\PaymentType;
 use App\Models\Role;
+use App\Services\SetupService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
@@ -93,6 +95,11 @@ class HardResetTest extends TestCase
         $this->assertSame( 'net_prices', Option::query()->where( 'key', 'ns_pos_prefered_price' )->value( 'value' ) );
         $this->assertSame( 'yes', Option::query()->where( 'key', 'ns_orders_allow_unpaid' )->value( 'value' ) );
         $this->assertSame( 'yes', Option::query()->where( 'key', 'ns_orders_allow_partial' )->value( 'value' ) );
+
+        $walkIn = Customer::query()->where( 'email', SetupService::WALK_IN_EMAIL )->first();
+        $this->assertNotNull( $walkIn );
+        $this->assertSame( 'Walk-in', $walkIn->first_name );
+        $this->assertSame( (string) $walkIn->id, (string) Option::query()->where( 'key', 'ns_customers_default' )->value( 'value' ) );
 
         return $this->assertTrue( true );
     }
