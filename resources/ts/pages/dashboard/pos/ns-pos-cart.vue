@@ -111,7 +111,7 @@
                 <div id="cart-products-summary" class="flex">
                     <table class="table ns-table w-full text-sm " v-if="visibleSection === 'both'">
                         <tbody>
-                            <template v-if="[ 'products_vat' ].includes( options.ns_pos_vat )">
+                            <template v-if="showProductTaxes">
                                 <tr>
                                     <td width="200" class="border p-2" colspan="2">
                                         <span v-if="options.ns_pos_prefered_price === 'gross_prices'" class="py-1">{{  __( 'Product Taxes (included)' ) }}</span>
@@ -172,7 +172,7 @@
                     </table>
                     <table class="table ns-table w-full text-sm" v-if="visibleSection === 'cart'">
                         <tbody>
-                            <template v-if="[ 'products_vat' ].includes( options.ns_pos_vat )">
+                            <template v-if="showProductTaxes">
                                 <tr>
                                     <td width="200" class="border p-2">
                                         <span v-if="options.ns_pos_prefered_price === 'gross_prices'" class="py-1">{{  __( 'Product Taxes (included)' ) }}</span>
@@ -302,6 +302,7 @@ import { Order } from '~/interfaces/order';
 import { defineAsyncComponent, Ref } from 'vue';
 import ActionPermissions from '~/libraries/action-permissions';
 import { normalizePosLayout } from '~/libraries/pos-layout-state';
+import { productTaxesApply } from '~/libraries/money.js';
 import nsPosProductEntryToolbar from './ns-pos-product-entry-toolbar.vue';
 
 export default {
@@ -355,7 +356,10 @@ export default {
         },
         couponName() {
             return __( 'Apply Coupon' );
-        }
+        },
+        showProductTaxes() {
+            return productTaxesApply( this.options?.ns_pos_vat );
+        },
     },
     mounted() {
         this.cartButtonsSubscriber  =   POS.cartButtons.subscribe( cartButtons => {

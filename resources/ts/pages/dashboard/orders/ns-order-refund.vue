@@ -341,6 +341,20 @@ export default {
             }, _ => _ );
         },
 
+        preselectOriginalGateway() {
+            const payments = this.order.payments || [];
+            const identifier = payments.find( payment => payment.identifier )?.identifier;
+            const options = this.paymentField?.[0]?.options || [];
+            const match = options.find( option => option.value === identifier );
+
+            if ( ! match ) {
+                return;
+            }
+
+            this.selectedPaymentGateway = match.value;
+            this.selectedPaymentGatewayLabel = match.label;
+        },
+
         async selectPaymentGateway() {
             try {
                 this.selectedPaymentGateway     =   await new Promise( ( resolve, reject ) => {
@@ -396,6 +410,7 @@ export default {
             .subscribe({
                 next: paymentField => {
                     this.paymentField       =   paymentField;
+                    this.preselectOriginalGateway();
                 },
                 error: error => {
                     nsSnackBar.error( error?.message || __( 'An unexpected error occurred.' ) );

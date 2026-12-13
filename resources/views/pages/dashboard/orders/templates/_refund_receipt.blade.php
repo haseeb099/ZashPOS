@@ -1,5 +1,4 @@
 <?php
-use App\Classes\Currency;
 use App\Classes\Hook;
 use App\Models\PaymentType;
 use App\Services\OrdersService;
@@ -56,21 +55,31 @@ $ordersService  =   app()->make( OrdersService::class );
                             <span class="text-xs text-gray-600">{{ $product->unit->name }}</span>
                             @endif — <span class="text-xs text-gray-600">{{ __( 'Condition:' ) }} {{ $ordersService->getRefundedOrderProductLabel( $product->condition ) }}
                         </td>
-                        <td class="p-2 border-b border-gray-800 text-right">{{ Currency::raw( $product->total_price - $product->tax_value ) }}</td>
+                        <td class="p-2 border-b border-gray-800 text-right">{{ ns()->currency->define( $product->total_price ) }}</td>
                     </tr>
                     @endforeach
                 </tbody>
                 <tbody>
-                    @if ( $refund->tax_value > 0 )
+                    @php
+                        $refundMerchandise = (float) $products->sum( fn( $product ) => (float) $product->total_price );
+                        $refundTax = (float) $refund->tax_value;
+                        $refundShipping = (float) $refund->shipping;
+                        $refundIsExclusive = ( $refund->order->tax_type ?? null ) === 'exclusive';
+                        $refundAdjustments = round(
+                            $refundMerchandise + ( $refundIsExclusive ? $refundTax : 0 ) + $refundShipping - (float) $refund->total,
+                            (int) ns()->option->get( 'ns_currency_precision', 2 )
+                        );
+                    @endphp
+                    @if ( $refundAdjustments > 0 )
                     <tr>
-                        <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Sub Total' ) }}</td>
-                        <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( 
-                            $products->map( fn( $product ) => Currency::raw( $product->total_price - $product->tax_value ) )->sum()
-                        ) }}</td>
+                        <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Discount' ) }}</td>
+                        <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $refundAdjustments ) }}</td>
                     </tr>
+                    @endif
+                    @if ( $refundTax > 0 )
                     <tr>
                         <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Tax' ) }}</td>
-                        <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $refund->tax_value ) }}</td>
+                        <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $refundTax ) }}</td>
                     </tr>
                     @endif
                     <tr>

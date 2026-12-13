@@ -50,6 +50,7 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
                 </thead>
                 <tbody class="text-sm">
                     @foreach( Hook::filter( 'ns-receipt-products', $order->combinedProducts ) as $product )
+                    @continue( (float) ( $product->quantity ?? 0 ) <= 0 )
                     <tr>
                         <td colspan="2" class="p-2 border-b border-gray-700">
                             <?php $productName  =   View::make( 'pages.dashboard.orders.templates._product-name', compact( 'product' ) );?>
@@ -60,16 +61,21 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
                     @endforeach
                 </tbody>
                 <tbody>
-                    @if( $pos_vat === 'products_vat' || (float) $order->products_tax_value > 0 )
+                    @php
+                        $showsProductTax = ( $pos_vat === 'products_vat' || (float) $order->products_tax_value > 0 || (float) $order->tax_value > 0 )
+                            && ! in_array( $pos_vat, [ 'flat_vat', 'variable_vat' ], true );
+                        $productTaxAmount = (float) $order->tax_value > 0 ? $order->tax_value : $order->products_tax_value;
+                    @endphp
+                    @if( $showsProductTax && (float) $productTaxAmount > 0 )
                         @if( $prefered_price === 'net_prices' )
                         <tr>
                             <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Product Taxes' ) }}</td>
-                            <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $order->products_tax_value ) }}</td>
+                            <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $productTaxAmount ) }}</td>
                         </tr>
                         @else
                         <tr>
                             <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Product Taxes (Included)' ) }}</td>
-                            <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $order->products_tax_value ) }}</td>
+                            <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $productTaxAmount ) }}</td>
                         </tr>
                         @endif
                     @endif
@@ -116,11 +122,7 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
                         </tr>
                         @endif
                     @else
-                        @php
-                            $productTaxAlreadyShown = ( $pos_vat === 'products_vat' || (float) $order->products_tax_value > 0 )
-                                && abs( (float) $order->tax_value - (float) $order->products_tax_value ) < 0.005;
-                        @endphp
-                        @if ( $order->tax_value > 0 && ! $productTaxAlreadyShown )
+                        @if ( $order->tax_value > 0 && empty( $showsProductTax ) )
                         <tr>
                             <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">
                                 <span>{{ $order->tax_group?->name ?? __( 'Unassigned Tax Group' ) }} ({{ $order->tax_type === 'inclusive' ? __( 'Inclusive' ) : '' }})</span>

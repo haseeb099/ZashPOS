@@ -2065,6 +2065,10 @@ class OrdersService
         }
 
         $order->tax_value = $this->currencyService->define( $taxValue )->rounded();
+
+        if ( $this->productTaxesShouldApply() && ! in_array( $posVat, [ 'flat_vat', 'variable_vat' ], true ) ) {
+            $order->products_tax_value = $order->tax_value;
+        }
     }
 
     /**

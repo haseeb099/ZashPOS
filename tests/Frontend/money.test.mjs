@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { cartTotals, lineTax, roundMoney } from '../../resources/ts/libraries/money.js';
+import { cartTotals, lineTax, resolveLineTax, roundMoney } from '../../resources/ts/libraries/money.js';
 import { refundPayout } from '../../resources/ts/libraries/refund-amount.js';
 
 test('exclusive product tax uses the unit price and does not discount the tax', () => {
@@ -38,6 +38,50 @@ test('a percentage coupon is rounded before it is subtracted', () => {
 
     assert.equal(coupon, 0.67);
     assert.equal(totals.total, 6.4);
+});
+
+test('a newly added grid product is taxed from its tax group before any reload', () => {
+    const catalogProduct = {
+        unit_price: 1.5,
+        quantity: 2,
+        tax_type: 'exclusive',
+        tax_group_id: 4,
+        tax_group: { taxes: [{ rate: 10 }] },
+    };
+    catalogProduct.$original = () => catalogProduct;
+
+    assert.equal(resolveLineTax(catalogProduct), 0.3);
+});
+
+test('a barcode line is taxed when the tax group is copied onto the line', () => {
+    const scanned = {
+        unit_price: 3.74,
+        quantity: 1,
+        tax_type: 'exclusive',
+        tax_group_id: 4,
+        tax_group: { taxes: [{ rate: 10 }] },
+        $original() {
+            return { tax_group_id: 4, tax_type: 'exclusive' };
+        },
+    };
+
+    assert.equal(resolveLineTax(scanned), 0.37);
+});
+
+test('a line falls back to the unit tax when the group object was not copied', () => {
+    const line = {
+        unit_price: 1.5,
+        quantity: 2,
+        tax_type: 'exclusive',
+        $quantities() {
+            return { sale_price_tax: 0.15 };
+        },
+        $original() {
+            return { tax_type: 'exclusive' };
+        },
+    };
+
+    assert.equal(resolveLineTax(line), 0.3);
 });
 
 test('a partial refund payout matches the order total reduction', () => {

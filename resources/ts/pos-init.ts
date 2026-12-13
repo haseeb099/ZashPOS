@@ -33,7 +33,7 @@ import axios from "axios";
 import { io, Socket } from "socket.io-client";
 import { ReactiveObject } from "./libraries/reactive-objects";
 import { cartSatisfiesCouponRestrictions } from "./libraries/coupon-eligibility";
-import { cartTotals, lineTax, productTaxesApply, roundMoney } from "./libraries/money.js";
+import { cartTotals, productTaxesApply, resolveLineTax, roundMoney } from "./libraries/money.js";
 import { resolvePosSection } from "./libraries/pos-layout-state";
 import { setPosSetting, unsetPosSetting } from "./libraries/pos-settings-state";
 
@@ -1784,6 +1784,7 @@ export class POS {
             rate: product.rate || 0,
             quantity: product.quantity || 0,
             tax_group_id: product.tax_group_id,
+            tax_group: product.tax_group,
             tax_type: product.tax_type || undefined,
             tax_value: 0, // is computed automatically using $original()
             unit_id: product.unit_id || 0,
@@ -2206,18 +2207,14 @@ export class POS {
     }
 
     computeProductTaxValue( product ) {
-        const original = typeof product.$original === 'function' ? product.$original() : {};
-        const taxGroup = original?.tax_group || product.tax_group;
-        const taxType = product.tax_type || original?.tax_type || this.options.getValue().ns_pos_tax_type;
-        const unitPrice = Number( nsHooks.applyFilters( 'ns-pos-product-unit-price', product.unit_price, product ) ) || 0;
-        const rates = Array.isArray( taxGroup?.taxes ) ? taxGroup.taxes.map( tax => Number( tax.rate ) || 0 ) : [];
-        const rate = rates.reduce( ( sum, value ) => sum + value, 0 );
         const precision = this.currencyPrecision();
-        const totalTax = lineTax({
-            unitPrice,
-            quantity: product.quantity,
-            rate,
-            taxType,
+        const unitPrice = Number( nsHooks.applyFilters( 'ns-pos-product-unit-price', product.unit_price, product ) ) || 0;
+        const taxedProduct = { ...product, unit_price: unitPrice };
+        const taxType = product.tax_type
+            || ( typeof product.$original === 'function' ? product.$original()?.tax_type : null )
+            || this.options.getValue().ns_pos_tax_type;
+        const totalTax = resolveLineTax( taxedProduct, {
+            fallbackTaxType: this.options.getValue().ns_pos_tax_type,
             precision,
         });
 
