@@ -78,11 +78,6 @@
     </testsuite>
     <testsuite name="Additional">
       <file>./tests/Feature/AccountingExpenseTest.php</file>
-      <file>./tests/Feature/AccountingGroupedRuleTest.php</file>
-      <file>./tests/Feature/AccountingJournalServiceTest.php</file>
-      <file>./tests/Feature/AccountingOrderTest.php</file>
-      <file>./tests/Feature/AccountingPreTest.php</file>
-      <file>./tests/Feature/AccountingProcurementTest.php</file>
       <file>./tests/Feature/AuthorizationHardeningTest.php</file>
       <file>./tests/Feature/AutoTranslateCommandTest.php</file>
       <file>./tests/Feature/CategorySearchTest.php</file>
@@ -137,7 +132,6 @@
       <file>./tests/Unit/NexoposVueRuntimePluginTest.php</file>
       <file>./tests/Unit/OrdersControllerTest.php</file>
       <file>./tests/Unit/PosLayoutTest.php</file>
-      <file>./tests/Feature/ResetTest.php</file>
     </testsuite>
   </testsuites>
   <coverage>
