@@ -71,6 +71,26 @@ async function openRegisterWithClicks(page: Page, name: string): Promise<void> {
     await expect(page.locator('.is-popup')).toHaveCount(0, { timeout: 20000 });
 }
 
+async function closeRegisterAndDismissSummary(page: Page): Promise<void> {
+    await page.getByRole('button', { name: /Cash Register/ }).click();
+    const options = page.locator('.is-popup[focused="true"]');
+    await options.getByRole('heading', { name: 'Close', exact: true }).click();
+
+    const closing = page.locator('.is-popup[focused="true"]');
+    await closing.getByText('Enter', { exact: true }).click();
+    await page.locator('#confirm-popup').getByRole('button', { name: 'Yes' }).click();
+
+    const summary = page.locator('#alert-popup');
+    await expect(summary).toBeVisible({ timeout: 20000 });
+    await expect(summary).toContainText(/Register closed/i);
+    await expect(page.locator('#ns-pos-cash-registers-popup')).toHaveCount(0);
+    const report = summary.getByRole('link', { name: 'Open Z-Report' });
+    await expect(report).toBeVisible();
+    await report.click({ trial: true });
+    await summary.getByRole('button', { name: 'Ok' }).click();
+    await expect(page.locator('#ns-pos-cash-registers-popup')).toBeVisible({ timeout: 30000 });
+}
+
 async function sellWithRealClicks(page: Page, productName: string, barcode: string): Promise<void> {
     const barcodeBox = page.getByLabel('Barcode');
     await barcodeBox.click();
@@ -164,6 +184,8 @@ test('cashier and admin use real clicks to open a register, scan, tap, and pay',
         await sellWithRealClicks(cashierPage, product.name, barcode);
         await expect(cashierPage.locator('.is-popup')).toHaveCount(0);
         await expect(cashierPage.locator('#ns-pos-cash-registers-popup')).toHaveCount(0);
+
+        await closeRegisterAndDismissSummary(page);
     } finally {
         await closeOwnRegister(cashierPage).catch(() => undefined);
         await closeOwnRegister(page).catch(() => undefined);

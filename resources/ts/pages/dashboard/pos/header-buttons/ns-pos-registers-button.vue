@@ -57,7 +57,10 @@ export default {
                 if ( response.button === 'close_register' ) {
                     delete this.settings.register;
                     POS.settings.next( this.settings );
-                    POS.reset();
+                    if ( response?.data?.z_report_url ) {
+                        await this.waitForCloseSummary();
+                    }
+                    await POS.reset();
                 } 
             } catch( error ) {
                 if ( Object.keys( error ).length > 0 ) {
@@ -102,6 +105,30 @@ export default {
                     reject( exception );
                 }
             }));
+        },
+        waitForCloseSummary() {
+            return new Promise( ( resolve ) => {
+                const started = Date.now();
+                const tick = () => {
+                    const summary = document.querySelector( '#alert-popup' );
+
+                    if ( summary ) {
+                        setTimeout( tick, 50 );
+
+                        return;
+                    }
+
+                    if ( Date.now() - started < 400 ) {
+                        setTimeout( tick, 30 );
+
+                        return;
+                    }
+
+                    resolve();
+                };
+
+                tick();
+            } );
         },
         setButtonName() {
             if ( this.settings.register === undefined ) {

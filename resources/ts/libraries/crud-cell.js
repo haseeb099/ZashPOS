@@ -28,6 +28,14 @@ export function crudCellLink( value ) {
     return null;
 }
 
+export function crudBlankDateCell( identifier, value ) {
+    if ( identifier !== 'valid_hours_start' && identifier !== 'valid_hours_end' ) {
+        return false;
+    }
+
+    return value == null || String( value ).trim() === '';
+}
+
 export function crudCellText( value ) {
     const link = crudCellLink( value );
 

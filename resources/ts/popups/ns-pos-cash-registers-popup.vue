@@ -112,13 +112,13 @@ export default {
         getClass( register ) {
             switch( register.status ) {
                 case 'in-use':
-                    return 'elevation-surface warning cursor-not-allowed';
+                    return 'elevation-surface warning cursor-pointer';
                 case 'disabled':
                     return 'elevation-surface cursor-not-allowed';
                 case 'available':
                     return 'elevation-surface success';
                 case 'opened':
-                    return 'elevation-surface success cursor-not-allowed';
+                    return 'elevation-surface success cursor-pointer';
             }
             return 'elevation-surface hoverable cursor-pointer';
         }
@@ -144,7 +144,8 @@ export default {
             </div>
             <div class="flex-auto overflow-y-auto" v-if="hasLoadedRegisters">
                 <div class="grid grid-cols-3">
-                    <div @click="selectRegister( register )" v-for="(register, index) of registers" 
+                    <div @click.stop="selectRegister( register )" v-for="(register, index) of registers"
+                        :data-register-status="register.status"
                         :class="getClass( register )"
                         :key="index" class="border flex items-center justify-center flex-col p-3">
                         <i class="las la-cash-register text-6xl"></i>

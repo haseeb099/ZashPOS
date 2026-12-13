@@ -80,6 +80,10 @@ class CashRegistersService
         $registerHistory->description = $description;
         $registerHistory->save();
 
+        $expected = ns()->currency->define( $register->balance )->toFloat();
+        $counted = ns()->currency->define( $amount )->toFloat();
+        $difference = ns()->currency->define( $counted )->subtractBy( $expected )->toFloat();
+
         $register->status = Register::STATUS_CLOSED;
         $register->used_by = null;
         $register->balance = 0;
@@ -91,6 +95,10 @@ class CashRegistersService
             'data' => [
                 'register' => $register,
                 'history' => $registerHistory,
+                'expected' => $expected,
+                'counted' => $counted,
+                'difference' => $difference,
+                'z_report_url' => ns()->url( '/dashboard/cash-registers/z-report/' . $register->id ),
             ],
         ];
     }
