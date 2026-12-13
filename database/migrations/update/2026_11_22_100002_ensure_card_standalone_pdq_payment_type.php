@@ -27,6 +27,11 @@ return new class extends Migration
         $type->active = true;
         $type->readonly = true;
         $type->author_id = $authorId;
+        /**
+         * Cash, bank and customer account use 0–2. This row is created
+         * before those defaults on a fresh install, so it must sort after them.
+         */
+        $type->priority = 10;
         $type->save();
     }
 

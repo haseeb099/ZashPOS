@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Option;
 use App\Models\PaymentType;
+use App\Models\Role;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -29,6 +30,7 @@ class Options
     public function setDefault( array $options = [] ): void
     {
         Option::truncate();
+        $this->rawOptions = [];
 
         $defaultOptions = [
             'ns_registration_enabled' => 'no',
@@ -51,6 +53,13 @@ class Options
             'ns_pos_order_types' => [ 'takeaway', 'delivery' ],
             'ns_pos_registers_default_change_payment_type' => PaymentType::where( 'identifier', 'cash-payment' )->first()?->id ?? 1,
         ];
+
+        $registrationRoleId = Role::namespace( Role::USER )?->id
+            ?? Role::namespace( Role::STORECUSTOMER )?->id;
+
+        if ( $registrationRoleId ) {
+            $defaultOptions['ns_registration_role'] = $registrationRoleId;
+        }
 
         $options = array_merge( $defaultOptions, $options );
 

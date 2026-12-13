@@ -113,13 +113,13 @@ class SetupService
     {
         $domain = parse_url( url()->to( '/' ) );
 
-        ns()->envEditor->set( 'APP_URL', url()->to( '/' ) );
-        ns()->envEditor->set( 'SESSION_DOMAIN', $domain[ 'host' ] );
-        ns()->envEditor->set( 'SANCTUM_STATEFUL_DOMAINS', $domain[ 'host' ] . ( isset( $domain[ 'port' ] ) ? ':' . $domain[ 'port' ] : '' ) );
+        ns()->envEditor->set( 'APP_URL', url()->to( '/' ), overwrite: false );
+        ns()->envEditor->set( 'SESSION_DOMAIN', $domain[ 'host' ], overwrite: false );
+        ns()->envEditor->set( 'SANCTUM_STATEFUL_DOMAINS', $domain[ 'host' ] . ( isset( $domain[ 'port' ] ) ? ':' . $domain[ 'port' ] : '' ), overwrite: false );
 
-        ns()->envEditor->set( 'REVERB_APP_ID', 'app-key-' . Str::random( 10 ) );
-        ns()->envEditor->set( 'REVERB_APP_KEY', 'app-key-' . Str::random( 10 ) );
-        ns()->envEditor->set( 'REVERB_APP_SECRET', Str::uuid() );
+        ns()->envEditor->set( 'REVERB_APP_ID', 'app-key-' . Str::random( 10 ), overwrite: false );
+        ns()->envEditor->set( 'REVERB_APP_KEY', 'app-key-' . Str::random( 10 ), overwrite: false );
+        ns()->envEditor->set( 'REVERB_APP_SECRET', Str::uuid(), overwrite: false );
     }
 
     public function updateAppDBConfiguration( $data )
@@ -293,6 +293,7 @@ class SetupService
         $cashPaymentType = new PaymentType;
         $cashPaymentType->label = __( 'Cash' );
         $cashPaymentType->identifier = 'cash-payment';
+        $cashPaymentType->priority = 0;
         $cashPaymentType->readonly = true;
         $cashPaymentType->author_id = $user->id;
         $cashPaymentType->save();
@@ -300,6 +301,7 @@ class SetupService
         $bankPaymentType = new PaymentType;
         $bankPaymentType->label = __( 'Bank Payment' );
         $bankPaymentType->identifier = 'bank-payment';
+        $bankPaymentType->priority = 1;
         $bankPaymentType->readonly = true;
         $bankPaymentType->author_id = $user->id;
         $bankPaymentType->save();
@@ -307,17 +309,29 @@ class SetupService
         $customerAccountType = new PaymentType;
         $customerAccountType->label = __( 'Customer Account' );
         $customerAccountType->identifier = 'account-payment';
+        $customerAccountType->priority = 2;
         $customerAccountType->readonly = true;
         $customerAccountType->author_id = $user->id;
         $customerAccountType->save();
 
-        if ( ! PaymentType::query()->where( 'identifier', 'card-standalone-pdq' )->exists() ) {
+        $cardStandalone = PaymentType::query()->where( 'identifier', 'card-standalone-pdq' )->first();
+
+        if ( ! $cardStandalone instanceof PaymentType ) {
             $cardStandalone = new PaymentType;
             $cardStandalone->label = __( 'Card – standalone PDQ' );
             $cardStandalone->identifier = 'card-standalone-pdq';
             $cardStandalone->active = true;
             $cardStandalone->readonly = true;
             $cardStandalone->author_id = $user->id;
+            $cardStandalone->priority = 10;
+            $cardStandalone->save();
+        } elseif ( (int) $cardStandalone->priority === 0 ) {
+            /**
+             * The update migration inserts this row before cash exists.
+             * Priority 0 would sort it first. Leave a priority a store
+             * already chose (anything other than the default 0) alone.
+             */
+            $cardStandalone->priority = 10;
             $cardStandalone->save();
         }
     }

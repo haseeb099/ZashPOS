@@ -45,6 +45,12 @@ class HardResetTest extends TestCase
         }
         $this->assertGreaterThanOrEqual( 4, count( $identifiers ) );
 
+        $firstPayment = PaymentType::query()->active()->orderBy( 'priority', 'asc' )->orderBy( 'id', 'asc' )->first();
+        $this->assertSame( 'cash-payment', $firstPayment?->identifier );
+        $this->assertTrue(
+            (int) $firstPayment?->priority < (int) PaymentType::query()->where( 'identifier', 'card-standalone-pdq' )->value( 'priority' )
+        );
+
         $this->assertTrue( NsSchema::hasColumn( 'nexopos_orders_payments', 'reference' ) );
 
         $cashier = Role::namespace( Role::STORECASHIER );

@@ -2,13 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Classes\Cache;
 use App\Http\Middleware\NsRestrictMiddleware;
 use App\Models\Customer;
+use App\Models\Option;
+use App\Models\PaymentType;
 use App\Models\Product;
 use App\Models\Provider;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserAttribute;
+use App\Services\EnvEditor;
+use App\Services\Helper;
 use App\Services\SetupService;
+use App\Services\UsersService;
 use Database\Seeders\FirstCustomerDemoSeeder;
 use Database\Seeders\FirstExampleProviderSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -113,6 +120,114 @@ class InstallReadinessTest extends TestCase
         $customer->save();
 
         $this->assertTrue( UserAttribute::query()->where( 'user_id', $customer->id )->exists() );
+    }
+
+    public function test_cash_is_the_first_payment_type_when_card_is_created_first(): void
+    {
+        $author = User::query()->first();
+        $this->assertNotNull( $author );
+
+        $card = PaymentType::query()->where( 'identifier', 'card-standalone-pdq' )->first();
+
+        if ( ! $card instanceof PaymentType ) {
+            $card = new PaymentType;
+            $card->identifier = 'card-standalone-pdq';
+            $card->label = 'Card – standalone PDQ';
+            $card->active = true;
+            $card->readonly = true;
+            $card->author_id = $author->id;
+        }
+
+        $card->priority = 0;
+        $card->save();
+
+        app( SetupService::class )->createDefaultPayment( $author );
+
+        $card->refresh();
+        $this->assertSame( 10, (int) $card->priority );
+        $this->assertSame(
+            'cash-payment',
+            PaymentType::query()->active()->orderBy( 'priority', 'asc' )->orderBy( 'id', 'asc' )->value( 'identifier' )
+        );
+
+        $card->priority = 4;
+        $card->save();
+
+        app( SetupService::class )->createDefaultPayment( $author );
+
+        $card->refresh();
+        $this->assertSame( 4, (int) $card->priority );
+        $this->assertSame(
+            'cash-payment',
+            PaymentType::query()->active()->orderBy( 'priority', 'asc' )->orderBy( 'id', 'asc' )->value( 'identifier' )
+        );
+    }
+
+    public function test_env_editor_keeps_comments_and_existing_values(): void
+    {
+        $path = storage_path( 'framework/testing-env-' . uniqid() . '.env' );
+        file_put_contents( $path, "APP_NAME=\"ZashPOS\"\n# keep this comment\nSESSION_COOKIE=nexopos_session\nSESSION_DOMAIN=null\n" );
+
+        try {
+            $editor = new EnvEditor( $path );
+            $editor->set( 'APP_URL', 'http://127.0.0.1:8000', overwrite: false );
+            $editor->set( 'SESSION_COOKIE', 'nexopos_abcde', overwrite: false );
+            $editor->set( 'NEW_FLAG', 'yes' );
+
+            $contents = (string) file_get_contents( $path );
+
+            $this->assertStringContainsString( '# keep this comment', $contents );
+            $this->assertStringContainsString( 'APP_NAME="ZashPOS"', $contents );
+            $this->assertStringContainsString( 'SESSION_COOKIE=nexopos_session', $contents );
+            $this->assertStringContainsString( 'SESSION_DOMAIN=null', $contents );
+            $this->assertStringContainsString( 'APP_URL="http://127.0.0.1:8000"', $contents );
+            $this->assertStringContainsString( 'NEW_FLAG="yes"', $contents );
+            $this->assertStringNotContainsString( 'nexopos_abcde', $contents );
+        } finally {
+            if ( is_file( $path ) ) {
+                unlink( $path );
+            }
+        }
+    }
+
+    public function test_console_ignores_a_stale_installed_flag(): void
+    {
+        $this->assertTrue( app()->runningInConsole() );
+
+        Cache::set( 'ns-core-installed', false, 60 );
+
+        $this->assertTrue( Helper::installed() );
+        $this->assertFalse( Cache::has( 'ns-core-installed' ) );
+    }
+
+    public function test_set_user_defaults_the_registration_role(): void
+    {
+        $previous = ns()->option->get( 'ns_registration_role' );
+
+        Option::query()->where( 'key', 'ns_registration_role' )->delete();
+        ns()->option->rebuild();
+
+        try {
+            $username = 'reg-' . uniqid();
+            $response = app( UsersService::class )->setUser( [
+                'username' => $username,
+                'email' => $username . '@example.test',
+                'password' => 'secret-password',
+            ] );
+
+            $this->assertSame( 'success', $response['status'] );
+
+            $expected = Role::namespace( Role::USER )?->id ?? Role::namespace( Role::STORECUSTOMER )?->id;
+            $this->assertNotNull( $expected );
+            $this->assertSame( $expected, (int) ns()->option->get( 'ns_registration_role' ) );
+            $this->assertTrue(
+                User::query()->where( 'username', $username )->first()?->roles->contains( 'id', $expected ) ?? false
+            );
+        } finally {
+            if ( $previous ) {
+                ns()->option->set( 'ns_registration_role', $previous );
+            }
+        }
     }
 
     public function test_demo_seeder_and_provider_seeder_create_sellable_records(): void

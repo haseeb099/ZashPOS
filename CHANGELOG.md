@@ -16,6 +16,8 @@ Tracks ZashPOS changes only, in Keep a Changelog style. Upstream NexoPOS notes s
 - ZashDine Phase 2c follow-up: table-picker race notice survives availability refresh (selection cleared until a free table is chosen again), popup shells stay within the viewport on tablet sizes, and Playwright covers empty/retry/race/dismiss/note-cancel error paths.
 
 ### Fixed
+- Fresh install keeps Cash as the first payment type. The standalone PDQ row is created earlier by an update migration, so it now sorts after Cash, bank and customer account. A priority a store already set is left as it is.
+- `ns:setup` and the test reset no longer rewrite `.env` comments or replace `SESSION_COOKIE` and `APP_KEY` when those values already exist. Artisan commands and the installer ignore the 60-second installed cache, so a wiped database can be set up immediately. New users get the user role (or the store customer role) when `ns_registration_role` is unset.
 - Fresh install now runs `database/migrations/update` instead of marking those files executed. A new database matches an upgraded one: store cashiers receive `nexopos.use.registers`, `nexopos_orders_payments.reference` exists, and administrators receive every `nexopos.cart.*` permission (C-1, C-2, M-8).
 - `ns:setup` accepts SQLite without `DB_HOST`, `DB_USERNAME` or `DB_PASSWORD`, and `--store_name` is stored (L-11). Currency symbol, ISO, position and separators, plus `ns_pos_vat=products_vat`, `ns_pos_tax_type=exclusive` and `ns_pos_prefered_price`, are set so General settings save and product tax groups apply (M-5, H-8 defaults).
 - Dashboard layout reads the user theme with a null-safe attribute, and every user and customer create path inserts a `users_attributes` row (M-7).
