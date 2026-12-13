@@ -58,6 +58,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache as FacadesCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use stdClass;
 
 class OrdersService
@@ -87,10 +88,79 @@ class OrdersService
      */
     public function create( $fields, ?Order $order = null )
     {
+        $this->rejectInvalidOrderTax( is_array( $fields ) ? $fields : [] );
+
         return DB::transaction(
             fn() => $this->persistOrder( $fields, $order ),
             attempts: 3
         );
+    }
+
+    /**
+     * Order-level tax is inclusive or exclusive, and the group must exist.
+     * "disabled" and 0 used to fatal while pricing the line and surface as a 500.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private function rejectInvalidOrderTax( array $fields ): void
+    {
+        $errors = [];
+
+        if ( $this->orderTaxFieldProvided( $fields, 'tax_type' )
+            && ! in_array( $fields[ 'tax_type' ], [ 'inclusive', 'exclusive' ], true ) ) {
+            $errors[ 'tax_type' ] = [ __( 'The order tax type must be inclusive or exclusive.' ) ];
+        }
+
+        if ( $this->orderTaxFieldProvided( $fields, 'tax_group_id' ) ) {
+            $groupId = $fields[ 'tax_group_id' ];
+            $exists = is_numeric( $groupId )
+                && (int) $groupId > 0
+                && TaxGroup::query()->whereKey( (int) $groupId )->exists();
+
+            if ( ! $exists ) {
+                $errors[ 'tax_group_id' ] = [ __( 'The selected tax group does not exist.' ) ];
+            }
+        }
+
+        if ( $errors !== [] ) {
+            throw ValidationException::withMessages( $errors );
+        }
+    }
+
+    /**
+     * A usable order-level group has an id and an inclusive or exclusive type.
+     * 0, a missing group, or tax_type "disabled" are ignored here so pricing cannot fatal.
+     *
+     * @param array<string, mixed> $rawOrder
+     */
+    private function resolveProvidedOrderTaxGroup( array $rawOrder ): ?TaxGroup
+    {
+        $groupId = $rawOrder[ 'tax_group_id' ] ?? null;
+        $taxType = $rawOrder[ 'tax_type' ] ?? null;
+
+        if ( ! in_array( $taxType, [ 'inclusive', 'exclusive' ], true ) ) {
+            return null;
+        }
+
+        if ( ! is_numeric( $groupId ) || (int) $groupId <= 0 ) {
+            return null;
+        }
+
+        return TaxGroup::with( 'taxes' )->find( (int) $groupId );
+    }
+
+    /**
+     * Missing, null, or false means the client did not choose an order-level tax.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private function orderTaxFieldProvided( array $fields, string $key ): bool
+    {
+        if ( ! array_key_exists( $key, $fields ) ) {
+            return false;
+        }
+
+        return ! in_array( $fields[ $key ], [ null, '', false ], true );
     }
 
     private function persistOrder( $fields, ?Order $order = null )
@@ -1731,14 +1801,14 @@ class OrdersService
             ) - $rawProduct[ 'discount' ];
         }
 
-        if ( isset( $rawOrder[ 'tax_group_id' ] ) ) {
-            $rate = FacadesCache::remember( 'tax-rate-' . $rawOrder[ 'tax_group_id' ], now()->addMinute(), function () use ( $rawOrder ) {
-                $tax = TaxGroup::with( 'taxes' )->find( $rawOrder[ 'tax_group_id' ] );
+        $orderTaxGroup = $this->resolveProvidedOrderTaxGroup( $rawOrder );
 
-                return $tax->taxes->map( fn( Tax $tax ) => $tax->rate )->toArray();
+        if ( $orderTaxGroup instanceof TaxGroup ) {
+            $rate = FacadesCache::remember( 'tax-rate-' . $orderTaxGroup->id, now()->addMinute(), function () use ( $orderTaxGroup ) {
+                return $orderTaxGroup->taxes->map( fn( Tax $tax ) => $tax->rate )->toArray();
             } );
 
-            $response = $this->taxService->getTaxesComputed( $rawOrder[ 'tax_type' ], $rate, $rawProduct[ 'unit_price' ] );
+            $response = $this->taxService->getTaxesComputed( (string) $rawOrder[ 'tax_type' ], $rate, (float) $rawProduct[ 'unit_price' ] );
 
             if ( empty( $response[ 'price_gross' ] ) ) {
                 $rawProduct[ 'price_gross' ] = $response[ 'with-tax' ];

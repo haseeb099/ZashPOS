@@ -10,6 +10,7 @@ use App\Models\Tax;
 use App\Models\TaxGroup;
 use Exception;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class TaxService
 {
@@ -263,6 +264,12 @@ class TaxService
      */
     public function getTaxesComputed( string $tax_type, array $rates, float $value ): array
     {
+        if ( ! in_array( $tax_type, [ 'inclusive', 'exclusive' ], true ) ) {
+            throw ValidationException::withMessages( [
+                'tax_type' => [ __( 'The order tax type must be inclusive or exclusive.' ) ],
+            ] );
+        }
+
         $response = [];
         $response[ 'value' ] = $value;
         $response[ 'rate' ] = collect( $rates )->sum();

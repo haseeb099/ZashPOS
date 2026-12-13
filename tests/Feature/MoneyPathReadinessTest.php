@@ -16,6 +16,7 @@ use App\Models\TaxGroup;
 use App\Services\CashRegistersService;
 use App\Services\CrudEntry;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 use Tests\Traits\WithAuthentication;
 use Tests\Traits\WithOrderTest;
@@ -570,9 +571,23 @@ class MoneyPathReadinessTest extends TestCase
      */
     private function placeOrder( Customer $customer, array $lines, array $extra = [] ): array
     {
+        $response = $this->postOrder( $customer, $lines, $extra );
+
+        $response->assertOk();
+        $response->assertJsonPath( 'status', 'success' );
+
+        return $response->json( 'data.order' );
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $lines
+     * @param array<string, mixed>             $extra
+     */
+    private function postOrder( Customer $customer, array $lines, array $extra = [] ): TestResponse
+    {
         $subtotal = collect( $lines )->sum( fn( array $line ) => (float) $line[ 'unit_price' ] * (float) $line[ 'quantity' ] );
 
-        $response = $this->withSession( $this->app[ 'session' ]->all() )
+        return $this->withSession( $this->app[ 'session' ]->all() )
             ->json( 'POST', 'api/orders', array_merge( [
                 'customer_id' => $customer->id,
                 'type' => [ 'identifier' => 'takeaway' ],
@@ -595,11 +610,39 @@ class MoneyPathReadinessTest extends TestCase
                 ],
                 'products' => $lines,
             ], $extra ) );
+    }
 
-        $response->assertOk();
-        $response->assertJsonPath( 'status', 'success' );
+    public function test_tampered_order_tax_fields_are_validation_errors(): void
+    {
+        $customer = $this->attemptCreateCustomer();
+        $product = $this->stockedProduct();
+        $line = [
+            [
+                'product_id' => $product->id,
+                'quantity' => 1,
+                'unit_price' => 1.50,
+                'unit_quantity_id' => $product->unit_quantities->first()->id,
+            ],
+        ];
 
-        return $response->json( 'data.order' );
+        $disabled = $this->postOrder( $customer, $line, [
+            'tax_type' => 'disabled',
+        ] );
+        $disabled->assertUnprocessable();
+        $disabled->assertJsonValidationErrors( [ 'tax_type' ] );
+
+        $missingGroup = $this->postOrder( $customer, $line, [
+            'tax_group_id' => 0,
+        ] );
+        $missingGroup->assertUnprocessable();
+        $missingGroup->assertJsonValidationErrors( [ 'tax_group_id' ] );
+
+        $both = $this->postOrder( $customer, $line, [
+            'tax_type' => 'disabled',
+            'tax_group_id' => 0,
+        ] );
+        $both->assertUnprocessable();
+        $both->assertJsonValidationErrors( [ 'tax_type', 'tax_group_id' ] );
     }
 
     /**
