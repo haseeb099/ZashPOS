@@ -36,6 +36,7 @@ import { cartSatisfiesCouponRestrictions } from "./libraries/coupon-eligibility"
 import { findMergeableCartIndex, shouldMergeCartLine } from "./libraries/pos-cart-merge";
 import { resolvePosSection } from "./libraries/pos-layout-state";
 import { allowsUnpaidOrders, defaultCustomerId, hasSelectedCustomer, UNPAID_ORDERS_KITCHEN_MESSAGE } from "./libraries/pos-order-guards";
+import { publishOrder } from "./libraries/pos-order-publish";
 import { setPosSetting, unsetPosSetting } from "./libraries/pos-settings-state";
 
 /**
@@ -1524,7 +1525,7 @@ export class POS {
 
         order.change = order.tendered - order.total;
 
-        this._order.next(order);
+        this._order.next(publishOrder(order));
     }
 
     setPaymentActive( payment: PaymentType ) {
