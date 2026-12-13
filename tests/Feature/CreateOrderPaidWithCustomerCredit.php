@@ -46,7 +46,7 @@ class CreateOrderPaidWithCustomerCredit extends TestCase
         $products = $products->map( function ( $product ) use ( $faker ) {
             $unitElement = $faker->randomElement( $product->unit_quantities );
 
-            $data = array_merge( [
+            return array_merge( [
                 'name' => $product->name,
                 'quantity' => $faker->numberBetween( 1, 10 ),
                 'unit_price' => $unitElement->sale_price,
@@ -54,13 +54,6 @@ class CreateOrderPaidWithCustomerCredit extends TestCase
                 'tax_group_id' => 1,
                 'unit_id' => $unitElement->unit_id,
             ], $this->customProductParams );
-
-            if ( $faker->randomElement( [ true ] ) ) {
-                $data[ 'product_id' ] = $product->id;
-                $data[ 'unit_quantity_id' ] = $unitElement->id;
-            }
-
-            return $data;
         } )->filter( function ( $product ) {
             return $product[ 'quantity' ] > 0;
         } );
