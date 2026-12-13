@@ -8,7 +8,7 @@
     "build": "vite build",
     "dev": "vite",
     "watch": "vite build --watch",
-    "test": "jest",
+    "test": "node --experimental-strip-types --test ts-tests/*.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui --ui-host=0.0.0.0 --ui-port=3333",
     "test:e2e:headed": "playwright test --headed",

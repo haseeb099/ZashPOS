@@ -15,11 +15,13 @@ use App\Models\UserRoleRelation;
 use App\Models\UserWidget;
 use Exception;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class UsersService
@@ -265,14 +267,25 @@ class UsersService
      * for the provided user if that doesn't
      * exist yet.
      */
-    public function createAttribute( User $user ): void
+    public function createAttribute( Model $user ): void
     {
-        if ( ! $user->attribute instanceof UserAttribute ) {
-            $userAttribute = new UserAttribute;
-            $userAttribute->user_id = $user->id;
-            $userAttribute->language = ns()->option->get( 'ns_store_language' );
-            $userAttribute->save();
+        if ( ! Schema::hasTable( ( new UserAttribute )->getTable() ) ) {
+            return;
         }
+
+        if ( UserAttribute::query()->where( 'user_id', $user->getKey() )->exists() ) {
+            return;
+        }
+
+        $userAttribute = new UserAttribute;
+        $userAttribute->user_id = $user->getKey();
+        $userAttribute->language = 'en';
+
+        if ( Helper::installed() ) {
+            $userAttribute->language = ns()->option->get( 'ns_store_language', 'en' ) ?: 'en';
+        }
+
+        $userAttribute->save();
     }
 
     /**

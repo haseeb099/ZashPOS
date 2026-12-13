@@ -4,7 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Product;
 use App\Models\Role;
-use App\Models\UnitGroup;
+use App\Models\Unit;
+use Database\Seeders\FirstCustomerDemoSeeder;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -22,7 +23,16 @@ class UpdateProductTest extends TestCase
             ['*']
         );
 
-        $product = Product::get()->random()->first();
+        if ( Product::query()->doesntExist() ) {
+            $this->seed( FirstCustomerDemoSeeder::class );
+        }
+
+        $product = Product::query()->firstOrFail();
+        $unit = Unit::query()->whereNotNull( 'group_id' )->first();
+
+        if ( ! $unit instanceof Unit ) {
+            $this->markTestSkipped( 'No selling unit is available.' );
+        }
 
         $response = $this
             ->withSession( $this->app[ 'session' ]->all() )
@@ -36,16 +46,18 @@ class UpdateProductTest extends TestCase
                             'on_expiration' => 'prevent_sales',
                         ],
                         'identification' => [
-                            'barcode' => 'quassas',
-                            'barcode_type' => 'ean13',
-                            'category_id' => 1,
+                            'barcode' => 'QA-1001',
+                            'barcode_type' => 'code128',
+                            'category_id' => $product->category_id,
                             'description' => __( 'Created via tests' ),
                             'product_type' => 'product',
+                            'type' => 'materialized',
                             'sku' => 'sample-sku',
                             'status' => 'available',
                             'stock_management' => 'enabled',
                         ],
                         'images' => [],
+                        'groups' => [],
                         'taxes' => [
                             'tax_group_id' => 1,
                             'tax_type' => 'exclusive',
@@ -53,12 +65,12 @@ class UpdateProductTest extends TestCase
                         'units' => [
                             'selling_group' => [
                                 [
-                                    'sale_price' => 10,
-                                    'wholesale_price' => 9.55,
-                                    'unit_id' => UnitGroup::find( 2 )->units->random()->first()->id,
+                                    'sale_price_edit' => 10,
+                                    'wholesale_price_edit' => 9.55,
+                                    'unit_id' => $unit->id,
                                 ],
                             ],
-                            'unit_group' => 2,
+                            'unit_group' => $unit->group_id,
                         ],
                     ],
                 ],

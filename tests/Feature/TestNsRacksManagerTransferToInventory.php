@@ -24,6 +24,15 @@ use Tests\TestCase;
 
 class TestNsRacksManagerTransferToInventory extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if ( ! class_exists( Rack::class ) || ! class_exists( Store::class ) ) {
+            $this->markTestSkipped( 'NsRacksManager and NsMultiStore are not part of this checkout.' );
+        }
+    }
+
     /**
      * A basic feature test example.
      *

@@ -8,6 +8,7 @@ use App\Services\Helper;
 use App\Services\Options;
 use App\Services\ResetService;
 use App\Services\SetupService;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 use Tests\Traits\WithAuthentication;
 
@@ -17,13 +18,15 @@ class SetupAppTest extends TestCase
 
     public function test_installation_state()
     {
-        $this->assertFalse( Helper::installed() );
+        if ( Helper::installed() ) {
+            app()->make( ResetService::class )->hardReset();
+            DB::disconnect();
+            DB::purge();
+            DB::reconnect();
+            DB::statement( 'VACUUM' );
+        }
 
-        /**
-         * @var ResetService $resetService
-         */
-        $resetService = app()->make( ResetService::class );
-        $resetService->hardReset();
+        $this->assertFalse( Helper::installed() );
 
         /**
          * It appears that the Authentication middleware has priority overall.

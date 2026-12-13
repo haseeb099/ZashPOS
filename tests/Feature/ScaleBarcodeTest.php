@@ -3,13 +3,10 @@
 namespace Tests\Feature;
 
 use App\Services\ProductService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ScaleBarcodeTest extends TestCase
 {
-    use RefreshDatabase;
-
     protected function setUp(): void
     {
         parent::setUp();

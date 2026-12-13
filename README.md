@@ -38,20 +38,63 @@ Compatible modules can still be obtained from the [NexoPOS Marketplace](https://
 
 See the [official NexoPOS documentation](https://my.nexopos.com/en/documentation) for environment, installation, Windows, cloud, and local-network guides.
 
-## Quick start for developers
+## First run
 
-ZashPOS is a Laravel application using Vue, Vite, Tailwind CSS, and a first-class module architecture. The root project currently targets PHP 8.2+ (8.4 recommended) and Node.js 24.
+ZashPOS is a Laravel application using Vue, Vite, Tailwind CSS, and a first-class module architecture. The root project targets PHP 8.2+ (8.4 recommended) and Node.js 24.
+
+`APP_URL` must be the host you actually open in the browser. Asset URLs are absolute. `SANCTUM_STATEFUL_DOMAINS` must be a comma-separated list of bare `host` or `host:port` values (no `http://` and no trailing slash), or every session-authenticated `/api` call returns 401. Leave `SESSION_DOMAIN=null` unless you intentionally share the cookie across subdomains. Set `APP_DEBUG=false` on any machine that is not your own.
+
+### SQLite
 
 ```bash
 composer install
 cp .env.example .env
 php artisan key:generate
-php artisan storage:link
-npm install
-npm run build
+touch database/database.sqlite
 ```
 
-Configure the database and application URL in `.env`, then run the normal Laravel migrations and workers required by your deployment.
+In `.env` set:
+
+```dotenv
+DB_CONNECTION=sqlite
+DB_DATABASE=/absolute/path/to/database/database.sqlite
+APP_URL=http://127.0.0.1:8000
+```
+
+`DB_HOST`, `DB_USERNAME` and `DB_PASSWORD` are not required for SQLite. Then:
+
+```bash
+php artisan ns:setup --store_name="ZashPOS Demo Store" --admin_username=admin --admin_email=admin@zashpos.test --admin_password='choose-a-password' --no-interaction
+php artisan ns:demo
+npm install
+npm run build
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+The browser installer is the same setup at `/do-setup/` (or open `/wizard`, which redirects there until the app is installed, then to sign-in). Sign-in uses the **username** (`admin`), not the email.
+
+`ns:demo` adds categories, a piece unit, a 10% exclusive tax group, a few products with stock, a retail customer, and a closed register. Payment types are created by `ns:setup`.
+
+### MySQL
+
+Keep `DB_CONNECTION=mysql` and set `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` (the password may be empty). Create the empty database, then run the same `ns:setup` command. Do not point `DB_DATABASE` at a file path.
+
+### Modules, scheduler, registers
+
+ZashDine and ZashPay ship disabled. After enabling one, run its migrations or `/sign-in` redirects to the database update screen:
+
+```bash
+php artisan modules:enable ZashDine
+php artisan modules:migrate ZashDine
+```
+
+Production needs a scheduler or the first login warns that task scheduling and cron are off:
+
+```cron
+* * * * * cd /path/to/zashpos && php artisan schedule:run >> /dev/null 2>&1
+```
+
+`php artisan schedule:work` is enough on a local machine. Cash registers stay off until Settings → POS → Registers is enabled; a store cashier can then open a register and sell.
 
 Create a new module with the built-in generator:
 

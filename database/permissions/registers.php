@@ -34,7 +34,7 @@ if ( defined( 'NEXO_CREATE_PERMISSIONS' ) ) {
     $registers->save();
 
     $registers = Permission::firstOrNew( [ 'namespace' => 'nexopos.use.registers' ] );
-    $registers->name = __( 'Read Use Registers' );
+    $registers->name = __( 'Use Registers' );
     $registers->namespace = 'nexopos.use.registers';
     $registers->description = __( 'Let the user use registers' );
     $registers->save();

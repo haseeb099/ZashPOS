@@ -1,0 +1,211 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Customer;
+use App\Models\CustomerGroup;
+use App\Models\PaymentType;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\ProductHistory;
+use App\Models\ProductUnitQuantity;
+use App\Models\Register;
+use App\Models\Role;
+use App\Models\Tax;
+use App\Models\TaxGroup;
+use App\Models\Unit;
+use App\Models\UnitGroup;
+use App\Models\User;
+use App\Services\ProductService;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+
+class FirstCustomerDemoSeeder extends Seeder
+{
+    /**
+     * A small catalog a cashier can sell on a fresh install.
+     */
+    public function run(): void
+    {
+        $admin = User::query()->orderBy( 'id' )->first();
+
+        if ( ! $admin instanceof User ) {
+            throw new \RuntimeException( 'Install ZashPOS before seeding the demo catalog.' );
+        }
+
+        Auth::login( $admin );
+
+        $category = $this->category( $admin, 'Beverages', 'Drinks sold at the counter.' );
+        $this->category( $admin, 'Household', 'Everyday household items.' );
+
+        $unit = $this->pieceUnit( $admin );
+        $taxGroup = $this->taxGroup( $admin );
+
+        $customerGroup = CustomerGroup::query()->firstOrNew( [ 'name' => 'Retail' ] );
+        $customerGroup->name = 'Retail';
+        $customerGroup->description = 'Walk-in retail customers.';
+        $customerGroup->author_id = $customerGroup->author_id ?: $admin->id;
+        $customerGroup->save();
+
+        $this->customer( $admin, $customerGroup );
+        $this->register( $admin );
+        $this->products( $admin, $category, $unit, $taxGroup );
+
+        if ( PaymentType::query()->where( 'identifier', 'cash-payment' )->doesntExist() ) {
+            throw new \RuntimeException( 'Default payment types are missing. Run ns:setup before the demo seeder.' );
+        }
+    }
+
+    private function category( User $admin, string $name, string $description ): ProductCategory
+    {
+        $category = ProductCategory::query()->firstOrNew( [ 'name' => $name ] );
+        $category->name = $name;
+        $category->description = $description;
+        $category->author_id = $category->author_id ?: $admin->id;
+        $category->displays_on_pos = true;
+        $category->save();
+
+        return $category;
+    }
+
+    private function pieceUnit( User $admin ): Unit
+    {
+        $group = UnitGroup::query()->firstOrNew( [ 'name' => 'Countable' ] );
+        $group->name = 'Countable';
+        $group->description = 'Items sold by the piece.';
+        $group->author_id = $group->author_id ?: $admin->id;
+        $group->save();
+
+        $unit = Unit::query()->firstOrNew( [ 'identifier' => 'piece' ] );
+        $unit->name = 'Piece';
+        $unit->identifier = 'piece';
+        $unit->description = 'A single item.';
+        $unit->author_id = $unit->author_id ?: $admin->id;
+        $unit->group_id = $group->id;
+        $unit->value = 1;
+        $unit->base_unit = true;
+        $unit->save();
+
+        return $unit;
+    }
+
+    private function taxGroup( User $admin ): TaxGroup
+    {
+        $group = TaxGroup::query()->firstOrNew( [ 'name' => 'Standard VAT' ] );
+        $group->name = 'Standard VAT';
+        $group->description = '10% exclusive VAT applied from the product tax group.';
+        $group->author_id = $group->author_id ?: $admin->id;
+        $group->save();
+
+        $tax = Tax::query()->firstOrNew( [
+            'tax_group_id' => $group->id,
+            'name' => 'VAT 10%',
+        ] );
+        $tax->name = 'VAT 10%';
+        $tax->description = 'Standard rate.';
+        $tax->rate = 10;
+        $tax->tax_group_id = $group->id;
+        $tax->author_id = $tax->author_id ?: $admin->id;
+        $tax->save();
+
+        return $group;
+    }
+
+    private function customer( User $admin, CustomerGroup $group ): void
+    {
+        $customer = Customer::withoutGlobalScopes()->where( 'email', 'jane@zashpos.test' )->first() ?? new Customer;
+        $customer->username = $customer->username ?: 'jane.doe';
+        $customer->first_name = 'Jane';
+        $customer->last_name = 'Doe';
+        $customer->email = 'jane@zashpos.test';
+        $customer->password = $customer->password ?: Hash::make( 'Password123!' );
+        $customer->active = false;
+        $customer->group_id = $group->id;
+        $customer->author_id = $customer->author_id ?: $admin->id;
+        $customer->save();
+
+        $user = User::query()->find( $customer->id );
+
+        if ( $user instanceof User ) {
+            $user->assignRole( Role::STORECUSTOMER );
+        }
+    }
+
+    private function register( User $admin ): void
+    {
+        $register = Register::query()->firstOrNew( [ 'name' => 'Main Register' ] );
+        $register->name = 'Main Register';
+        $register->status = $register->status ?: Register::STATUS_CLOSED;
+        $register->description = 'Front counter register.';
+        $register->author_id = $register->author_id ?: $admin->id;
+        $register->balance = $register->balance ?? 0;
+        $register->save();
+    }
+
+    private function products( User $admin, ProductCategory $category, Unit $unit, TaxGroup $taxGroup ): void
+    {
+        $products = [
+            [ 'name' => 'Cola', 'sku' => 'QA-1001', 'price' => 1.50, 'stock' => 50 ],
+            [ 'name' => 'Dish Soap', 'sku' => 'QA-1002', 'price' => 3.74, 'stock' => 40 ],
+            [ 'name' => 'Blueberry Muffin', 'sku' => 'QA-3003', 'price' => 2.50, 'stock' => 12 ],
+        ];
+
+        $productService = app( ProductService::class );
+
+        foreach ( $products as $item ) {
+            $product = Product::query()->where( 'sku', $item[ 'sku' ] )->first();
+
+            if ( ! $product instanceof Product ) {
+                $created = $productService->create( [
+                    'name' => $item[ 'name' ],
+                    'product_type' => 'product',
+                    'type' => Product::TYPE_MATERIALIZED,
+                    'category_id' => $category->id,
+                    'barcode' => $item[ 'sku' ],
+                    'barcode_type' => 'code128',
+                    'sku' => $item[ 'sku' ],
+                    'status' => 'available',
+                    'stock_management' => Product::STOCK_MANAGEMENT_ENABLED,
+                    'tax_group_id' => $taxGroup->id,
+                    'tax_type' => 'exclusive',
+                    'description' => 'Demo product.',
+                    'author_id' => $admin->id,
+                    'units' => [
+                        'unit_group' => $unit->group_id,
+                        'selling_group' => [
+                            [
+                                'sale_price_edit' => $item[ 'price' ],
+                                'wholesale_price_edit' => $item[ 'price' ],
+                                'unit_id' => $unit->id,
+                            ],
+                        ],
+                    ],
+                ] );
+
+                $product = $created[ 'data' ][ 'product' ] ?? null;
+            }
+
+            if ( ! $product instanceof Product ) {
+                continue;
+            }
+
+            $quantity = ProductUnitQuantity::query()
+                ->where( 'product_id', $product->id )
+                ->where( 'unit_id', $unit->id )
+                ->first();
+
+            if ( $quantity instanceof ProductUnitQuantity && (float) $quantity->quantity > 0 ) {
+                continue;
+            }
+
+            $productService->stockAdjustment( ProductHistory::ACTION_ADDED, [
+                'product_id' => $product->id,
+                'unit_id' => $unit->id,
+                'quantity' => $item[ 'stock' ],
+                'unit_price' => $item[ 'price' ],
+                'author' => $admin->id,
+            ] );
+        }
+    }
+}

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Events\UserAfterActivationSuccessfulEvent;
 use App\Models\PaymentType;
 use App\Models\User;
+use App\Models\UserAttribute;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Artisan;
@@ -170,8 +171,11 @@ class SetupService
         /**
          * ZashPOS uses Sanctum, we're making sure to publish the package.
          */
+        /**
+         * Publish Sanctum files only when they are missing. --force rewrites
+         * the tracked config and migration with the package stub and fails Pint.
+         */
         Artisan::call( 'vendor:publish', [
-            '--force' => true,
             '--provider' => 'Laravel\Sanctum\SanctumServiceProvider',
         ] );
 
@@ -180,30 +184,62 @@ class SetupService
         ] );
 
         /**
-         * we'll register all "update" migration
-         * as already run as these migration are supposed
-         * to be integrated on "create" files.
+         * Core and create migrations build the schema, roles and permissions.
          */
         ns()->update
             ->getMigrations(
                 directories: [ 'core', 'create' ],
                 ignoreMigrations: true
             )
+            ->sort()
+            ->values()
             ->each( function ( $file ) {
                 ns()->update->executeMigrationFromFileName( $file );
             } );
 
         /**
-         * The update migrations shouldn't be executed.
-         * This should improve the speed during the installation.
+         * Update migrations that provision accounting need an author.
+         * Create the administrator before they run.
+         */
+        $userID = rand( 1, 99 );
+        $user = new User;
+        $user->id = $userID;
+        $user->username = $fields[ 'admin_username' ];
+        $user->password = Hash::make( $fields[ 'password' ] );
+        $user->email = $fields[ 'admin_email' ];
+        $user->author_id = $userID;
+        $user->active = true; // first user active by default;
+        $user->save();
+        $user->assignRole( 'admin' );
+
+        /**
+         * The user model creates an attribute row on save. Keep the
+         * requested language on that row instead of inserting a second one.
+         */
+        app( UsersService::class )->createAttribute( $user );
+
+        $attribute = $user->attribute()->first();
+
+        if ( $attribute instanceof UserAttribute ) {
+            $attribute->language = $fields[ 'language' ] ?? 'en';
+            $attribute->save();
+        }
+
+        /**
+         * Run update migrations for real. Marking them executed without
+         * running them left fresh installs missing columns and permissions
+         * that an upgraded database already has (register use, payment
+         * reference, cart permissions).
          */
         ns()->update
             ->getMigrations(
                 directories: [ 'update' ],
                 ignoreMigrations: true
             )
+            ->sort()
+            ->values()
             ->each( function ( $file ) {
-                ns()->update->assumeExecuted( $file );
+                ns()->update->executeMigrationFromFileName( $file );
             } );
 
         /**
@@ -217,24 +253,6 @@ class SetupService
          */
         ns()->registerGatePermissions();
 
-        $userID = rand( 1, 99 );
-        $user = new User;
-        $user->id = $userID;
-        $user->username = $fields[ 'admin_username' ];
-        $user->password = Hash::make( $fields[ 'password' ] );
-        $user->email = $fields[ 'admin_email' ];
-        $user->author_id = $userID;
-        $user->active = true; // first user active by default;
-        $user->save();
-        $user->assignRole( 'admin' );
-
-        /**
-         * define default user language
-         */
-        $user->attribute()->create( [
-            'language' => $fields[ 'language' ] ?? 'en',
-        ] );
-
         UserAfterActivationSuccessfulEvent::dispatch( $user );
 
         $this->createDefaultPayment( $user );
@@ -244,6 +262,12 @@ class SetupService
         $this->options->setDefault();
         $this->options->set( 'ns_store_language', $configuredLanguage );
         $this->options->set( 'ns_media_library_layout', 'modern' );
+
+        $storeName = $fields[ 'ns_store_name' ] ?? $fields[ 'store_name' ] ?? null;
+
+        if ( is_string( $storeName ) && $storeName !== '' ) {
+            $this->options->set( 'ns_store_name', $storeName );
+        }
 
         return [
             'status' => 'success',
@@ -296,6 +320,32 @@ class SetupService
             $cardStandalone->author_id = $user->id;
             $cardStandalone->save();
         }
+    }
+
+    /**
+     * SQLite only needs the database file. MySQL still needs host, name,
+     * username and password (an empty password is allowed).
+     */
+    public static function missingDatabaseEnvironmentMessage(
+        ?string $connection,
+        ?string $database,
+        ?string $host,
+        ?string $username,
+        ?string $password,
+    ): ?string {
+        if ( $connection === 'sqlite' ) {
+            if ( $database === null || $database === '' ) {
+                return __( 'SQLite requires DB_DATABASE to be set to the database file path.' );
+            }
+
+            return null;
+        }
+
+        if ( $host === null || $database === null || $username === null || $password === null ) {
+            return __( 'One or more database environment variables are missing.' );
+        }
+
+        return null;
     }
 
     public function testDBConnexion()

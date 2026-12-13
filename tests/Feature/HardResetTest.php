@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Classes\Schema as NsSchema;
+use App\Models\Option;
 use App\Models\PaymentType;
+use App\Models\Role;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
@@ -41,6 +44,46 @@ class HardResetTest extends TestCase
             $this->assertContains( $identifier, $identifiers );
         }
         $this->assertGreaterThanOrEqual( 4, count( $identifiers ) );
+
+        $this->assertTrue( NsSchema::hasColumn( 'nexopos_orders_payments', 'reference' ) );
+
+        $cashier = Role::namespace( Role::STORECASHIER );
+        $this->assertNotNull( $cashier );
+        $this->assertTrue( $cashier->permissions()->where( 'namespace', 'nexopos.use.registers' )->exists() );
+
+        $admin = Role::namespace( Role::ADMIN );
+        $this->assertNotNull( $admin );
+
+        foreach ( [
+            'nexopos.cart.product-discount',
+            'nexopos.cart.product-price',
+            'nexopos.cart.product-wholesale-price',
+            'nexopos.cart.product-delete',
+            'nexopos.cart.settings',
+            'nexopos.cart.taxes',
+            'nexopos.cart.comments',
+            'nexopos.cart.order-type',
+            'nexopos.cart.coupons',
+            'nexopos.cart.products',
+            'nexopos.cart.void',
+            'nexopos.cart.discount',
+            'nexopos.cart.hold',
+        ] as $permission ) {
+            $this->assertTrue(
+                $admin->permissions()->where( 'namespace', $permission )->exists(),
+                $permission
+            );
+        }
+
+        $this->assertSame( 'NexoPOS', Option::query()->where( 'key', 'ns_store_name' )->value( 'value' ) );
+        $this->assertSame( '$', Option::query()->where( 'key', 'ns_currency_symbol' )->value( 'value' ) );
+        $this->assertSame( 'USD', Option::query()->where( 'key', 'ns_currency_iso' )->value( 'value' ) );
+        $this->assertSame( 'before', Option::query()->where( 'key', 'ns_currency_position' )->value( 'value' ) );
+        $this->assertSame( ',', Option::query()->where( 'key', 'ns_currency_thousand_separator' )->value( 'value' ) );
+        $this->assertSame( '.', Option::query()->where( 'key', 'ns_currency_decimal_separator' )->value( 'value' ) );
+        $this->assertSame( 'products_vat', Option::query()->where( 'key', 'ns_pos_vat' )->value( 'value' ) );
+        $this->assertSame( 'exclusive', Option::query()->where( 'key', 'ns_pos_tax_type' )->value( 'value' ) );
+        $this->assertSame( 'net_prices', Option::query()->where( 'key', 'ns_pos_prefered_price' )->value( 'value' ) );
 
         return $this->assertTrue( true );
     }

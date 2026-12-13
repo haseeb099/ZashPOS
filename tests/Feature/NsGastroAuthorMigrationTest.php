@@ -10,7 +10,13 @@ class NsGastroAuthorMigrationTest extends TestCase
 {
     public function test_author_column_rename_migration_targets_expected_tables(): void
     {
-        $migration = require base_path( 'modules/NsGastro/Migrations/2026_06_30_000000_rename_author_to_author_id_on_nsgastro_tables.php' );
+        $path = base_path( 'modules/NsGastro/Migrations/2026_06_30_000000_rename_author_to_author_id_on_nsgastro_tables.php' );
+
+        if ( ! is_file( $path ) ) {
+            $this->markTestSkipped( 'NsGastro is not part of this checkout.' );
+        }
+
+        $migration = require $path;
         $reflection = new ReflectionClass( $migration );
         $tables = $reflection->getMethod( 'tables' )->invoke( $migration );
 

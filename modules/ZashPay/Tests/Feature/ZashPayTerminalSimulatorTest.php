@@ -39,6 +39,9 @@ final class ZashPayTerminalSimulatorTest extends TestCase
         }
 
         $this->enableZashPay();
+        // Payment scenarios in this file were written against a tax-disabled POS.
+        // Install now defaults product VAT on; keep these assertions on the payment path.
+        ns()->option->set( 'ns_pos_vat', 'disabled' );
         ns()->option->set( ZashPayAddonGate::OPTION_ENABLED, 'yes' );
         app( ZashPayAddonGate::class )->syncPaymentTypeVisibility();
 

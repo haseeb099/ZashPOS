@@ -69,13 +69,16 @@ class SetupCommand extends Command
             $this->requireConfirmation = false;
         }
 
-        if (
-            env( 'DB_HOST', null ) === null ||
-            env( 'DB_DATABASE', null ) === null ||
-            env( 'DB_USERNAME', null ) === null ||
-            env( 'DB_PASSWORD', null ) === null
-        ) {
-            return $this->error( __( 'One or more database environment variables are missing.' ) );
+        $databaseError = SetupService::missingDatabaseEnvironmentMessage(
+            connection: env( 'DB_CONNECTION', 'mysql' ),
+            database: env( 'DB_DATABASE' ),
+            host: env( 'DB_HOST', null ),
+            username: env( 'DB_USERNAME', null ),
+            password: env( 'DB_PASSWORD', null ),
+        );
+
+        if ( $databaseError !== null ) {
+            return $this->error( $databaseError );
         }
 
         if ( Helper::installed() ) {
@@ -102,6 +105,7 @@ class SetupCommand extends Command
                 'admin_username' => $this->admin_username,
                 'admin_email' => $this->admin_email,
                 'password' => $this->admin_password,
+                'language' => $this->language ?? 'en',
                 'ns_store_name' => $this->ns_store_name,
             ] );
 

@@ -10,8 +10,10 @@ namespace App\Http\Controllers;
 
 use App\Classes\JsonResponse;
 use App\Http\Requests\ApplicationConfigRequest;
+use App\Services\Helper;
 use App\Services\SetupService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class SetupController extends Controller
@@ -19,6 +21,23 @@ class SetupController extends Controller
     public function __construct( private SetupService $setup )
     {
         // ...
+    }
+
+    /**
+     * /wizard is a leftover demo page. Send guests to the real installer
+     * or to sign-in once ZashPOS is installed.
+     */
+    public function wizard( Request $request )
+    {
+        if ( ! Helper::installed() ) {
+            return redirect()->route( 'ns.do-setup' );
+        }
+
+        if ( Auth::check() ) {
+            return redirect( ns()->route( 'ns.dashboard.home' ) );
+        }
+
+        return redirect( ns()->route( 'ns.login' ) );
     }
 
     public function welcome( Request $request )

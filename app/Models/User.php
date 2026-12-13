@@ -6,6 +6,7 @@ use App\Classes\Model;
 use App\Events\UserAfterCreatedEvent;
 use App\Events\UserAfterUpdatedEvent;
 use App\Services\UserOptions;
+use App\Services\UsersService;
 use App\Traits\NsCustomerAddress;
 use App\Traits\NsDependable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -48,6 +49,13 @@ class User extends Authenticatable
         'created' => UserAfterCreatedEvent::class,
         'updated' => UserAfterUpdatedEvent::class,
     ];
+
+    protected static function booted(): void
+    {
+        static::created( function ( User $user ): void {
+            app( UsersService::class )->createAttribute( $user );
+        } );
+    }
 
     /**
      * @var App\Services\UserOptions;
