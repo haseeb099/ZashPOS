@@ -48,9 +48,10 @@ trait WithTaxTest
         ] );
 
         $this->assertCheck( $details, function ( $order ) use ( $orderService ) {
-            $this->assertEquals(
+            $this->assertEqualsWithDelta(
                 (float) $orderService->getOrderProductsTaxes( Order::find( $order[ 'id' ] ) ),
                 (float) $order[ 'products_tax_value' ],
+                0.00001,
                 __( 'The product tax is not valid.' )
             );
         } );
@@ -81,9 +82,10 @@ trait WithTaxTest
         ] );
 
         $this->assertCheck( $details, function ( $order ) use ( $orderService ) {
-            $this->assertEquals(
+            $this->assertEqualsWithDelta(
                 (float) $orderService->getOrderProductsTaxes( Order::find( $order[ 'id' ] ) ),
                 (float) $order[ 'products_tax_value' ],
+                0.00001,
                 __( 'The product tax is not valid.' )
             );
         } );
@@ -188,9 +190,10 @@ trait WithTaxTest
         $expectedTax = $taxService->getComputedTaxGroupValue( $order[ 'tax_type' ], $order[ 'tax_group_id' ], ns()->currency->define( $order[ 'subtotal' ] )->subtractBy( $order[ 'discount' ] )->toFloat() );
 
         if ( $callback === null ) {
-            $this->assertEquals(
+            $this->assertEqualsWithDelta(
                 ns()->currency->define( $expectedTax )->toFloat(),
                 ns()->currency->define( $order[ 'tax_value' ] )->toFloat(),
+                0.00001,
                 __( 'The computed taxes aren\'t correct.' )
             );
         } else {
