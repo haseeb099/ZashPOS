@@ -37,8 +37,8 @@ test.describe('Dashboard', () => {
     });
 
     test('unauthenticated request for /dashboard redirects to sign-in', async ({ browser }) => {
-        // Use a brand-new context with no cookies – simulates a logged-out user
-        const ctx  = await browser.newContext();
+        // An empty storageState overrides the chromium project's saved session.
+        const ctx  = await browser.newContext({ storageState: { cookies: [], origins: [] } });
         const page = await ctx.newPage();
 
         await page.goto('/dashboard');

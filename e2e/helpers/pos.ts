@@ -570,11 +570,34 @@ export async function expectPaymentRuleTypeMatrix(page: Page): Promise<void> {
 export async function payPartial(page: Page, tableName: string): Promise<void> {
     await page.locator('#pay-button').click();
     await chooseDineIn(page, tableName);
-    await expect(page.locator('#ns-payment-popup')).toBeVisible();
-    await page.locator('#numpad').getByText('1', { exact: true }).click();
-    await page.locator('#numpad .la-share').click();
-    await page.getByRole('button', { name: 'Update' }).click();
-    await expect(page.locator('#ns-payment-popup')).toBeHidden({ timeout: 30000 });
+
+    const popup = page.locator('#ns-payment-popup');
+    await expect(popup).toBeVisible();
+
+    // Cash is the default gateway. Select it when the keypad is not already showing.
+    const numpad = popup.locator('#numpad');
+    if (!await numpad.isVisible().catch(() => false)) {
+        await popup.locator('.ns-payment-gateway').filter({ hasText: /^Cash$/i }).first().click();
+    }
+
+    await expect(numpad).toBeVisible();
+
+    const details = await popup.locator('#details').innerText();
+    const totalMatch = details.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
+    const total = totalMatch ? Number(totalMatch[1]) : 0;
+    // Full Payment pays the whole balance. A partial tender must stay below the total.
+    const partial = total > 1 ? '1' : '0.01';
+
+    for (const character of partial) {
+        const key = character === '.' ? '.' : character;
+        await numpad.getByText(key, { exact: true }).click();
+    }
+
+    await numpad.locator('.la-share').click();
+    const update = popup.getByRole('button', { name: 'Update' });
+    await expect(update).toBeVisible({ timeout: 15000 });
+    await update.click();
+    await expect(popup).toBeHidden({ timeout: 30000 });
 }
 
 export async function deleteOrderFromList(page: Page, code: string): Promise<void> {

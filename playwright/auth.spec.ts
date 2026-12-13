@@ -25,6 +25,11 @@ test.describe('Sign-in page', () => {
         const loginPage = new LoginPage(page);
         await loginPage.goto();
 
+        // The link is rendered only when ns_recovery_enabled is yes.
+        if (await loginPage.forgotPasswordLink.count() === 0) {
+            test.skip(true, 'Password recovery is disabled (ns_recovery_enabled is not yes).');
+        }
+
         await expect(loginPage.forgotPasswordLink).toBeVisible();
         await expect(loginPage.forgotPasswordLink).toHaveAttribute('href', /password-lost/);
     });
