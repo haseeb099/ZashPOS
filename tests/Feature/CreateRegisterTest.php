@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Register;
+use App\Models\User;
 use PHPUnit\Framework\Attributes\Depends;
 use Tests\TestCase;
 use Tests\Traits\WithAuthentication;
@@ -12,9 +13,26 @@ class CreateRegisterTest extends TestCase
 {
     use WithAuthentication, WithCashRegisterTest;
 
+    /**
+     * Register cash in, cash out, and close must use the cashier who opened it.
+     */
+    private static ?int $registerUserId = null;
+
+    private function authenticateRegisterUser(): void
+    {
+        $user = static::$registerUserId ? User::find( static::$registerUserId ) : null;
+
+        if ( ! $user instanceof User ) {
+            $user = $this->attemptGetAnyUserFromRole( 'admin' );
+            static::$registerUserId = $user->id;
+        }
+
+        $this->attemptAuthenticate( $user );
+    }
+
     public function test_create_register()
     {
-        $this->attemptAuthenticate();
+        $this->authenticateRegisterUser();
 
         return $this->attemptCreateRegisterTransactions();
     }
@@ -22,7 +40,7 @@ class CreateRegisterTest extends TestCase
     #[Depends( 'test_create_register' )]
     public function test_update_register( Register $register )
     {
-        $this->attemptAuthenticate();
+        $this->authenticateRegisterUser();
         $this->attemptUpdateRegister( $register );
 
         return $register;
@@ -31,7 +49,7 @@ class CreateRegisterTest extends TestCase
     #[Depends( 'test_update_register' )]
     public function test_delete_register( Register $register )
     {
-        $this->attemptAuthenticate();
+        $this->authenticateRegisterUser();
         $this->attemptDeleteRegister( $register );
 
         return $register;
@@ -39,7 +57,7 @@ class CreateRegisterTest extends TestCase
 
     public function test_open_register()
     {
-        $this->attemptAuthenticate();
+        $this->authenticateRegisterUser();
         $register = $this->attemptCreateRegister();
         $this->attemptOpenRegister( $register );
 
@@ -49,7 +67,7 @@ class CreateRegisterTest extends TestCase
     #[Depends( 'test_open_register' )]
     public function test_cash_in_register( Register $register )
     {
-        $this->attemptAuthenticate();
+        $this->authenticateRegisterUser();
         $this->attemptCashInRegister( $register );
 
         return $register;
@@ -58,7 +76,7 @@ class CreateRegisterTest extends TestCase
     #[Depends( 'test_cash_in_register' )]
     public function test_cash_out_register( $register )
     {
-        $this->attemptAuthenticate();
+        $this->authenticateRegisterUser();
         $this->attemptCashOutRegister( $register );
 
         return $register;
@@ -67,7 +85,7 @@ class CreateRegisterTest extends TestCase
     #[Depends( 'test_cash_out_register' )]
     public function test_close_register( $register )
     {
-        $this->attemptAuthenticate();
+        $this->authenticateRegisterUser();
         $this->attemptCloseRegister( $register );
     }
 }
