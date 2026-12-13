@@ -3068,7 +3068,9 @@ class OrdersService
             $template = ( str_replace( '{' . $tag . '}', $value ?: '', $template ) );
         }
 
-        return $template;
+        $lines = preg_split( "/\r\n|\r|\n/", (string) $template ) ?: [];
+
+        return implode( "\n", array_values( array_filter( $lines, fn ( $line ) => trim( (string) $line ) !== '' ) ) );
     }
 
     /**

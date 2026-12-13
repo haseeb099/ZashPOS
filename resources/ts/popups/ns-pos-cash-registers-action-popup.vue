@@ -37,6 +37,7 @@ import popupCloser from '~/libraries/popup-closer';
 import nsPosConfirmPopupVue from './ns-pos-confirm-popup.vue';
 import { __ } from '~/libraries/lang';
 import { nsCurrency } from "~/filters/currency";
+import nsAlertPopup from './ns-alert-popup.vue';
 
 export default {
     components: {
@@ -128,7 +129,19 @@ export default {
                     next: result => {
                         this.popup.params.resolve( result );
                         this.popup.close();
-                        nsSnackBar.success( result.message );
+                        if ( this.action === 'close' && result?.data?.z_report_url ) {
+                            Popup.show( nsAlertPopup, {
+                                title: __( 'Register closed' ),
+                                message: __( 'Expected %1, counted %2, difference %3.' )
+                                    .replace( '%1', nsCurrency( result.data.expected ) )
+                                    .replace( '%2', nsCurrency( result.data.counted ) )
+                                    .replace( '%3', nsCurrency( result.data.difference ) ),
+                                link: result.data.z_report_url,
+                                linkLabel: __( 'Open Z-Report' ),
+                            });
+                        } else {
+                            nsSnackBar.success( result.message );
+                        }
                         this.isSubmitting    =   false;
                     }, 
                     error: ( error ) => {

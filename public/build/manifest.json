@@ -26,12 +26,12 @@
       "_currency-D3_TCvZd.js"
     ]
   },
-  "_components-DsD7agRA.js": {
-    "file": "assets/components-DsD7agRA.js",
+  "_components-D_76dmES.js": {
+    "file": "assets/components-D_76dmES.js",
     "name": "components",
     "isDynamicEntry": true,
     "imports": [
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_ns-avatar-image-DwRGrD3t.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
@@ -78,8 +78,8 @@
     "file": "assets/ns-hotpress-BNsPSP9W.js",
     "name": "ns-hotpress"
   },
-  "_ns-orders-preview-popup-BVR0rdq1.js": {
-    "file": "assets/ns-orders-preview-popup-BVR0rdq1.js",
+  "_ns-orders-preview-popup-DanOn2ry.js": {
+    "file": "assets/ns-orders-preview-popup-DanOn2ry.js",
     "name": "ns-orders-preview-popup",
     "imports": [
       "resources/ts/bootstrap.ts",
@@ -87,17 +87,17 @@
       "_lang-BINodpp-.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js"
     ]
   },
-  "_ns-pos-product-entry-toolbar-BRoDVBnS.js": {
-    "file": "assets/ns-pos-product-entry-toolbar-BRoDVBnS.js",
+  "_ns-pos-product-entry-toolbar-DolN2LhK.js": {
+    "file": "assets/ns-pos-product-entry-toolbar-DolN2LhK.js",
     "name": "ns-pos-product-entry-toolbar",
     "imports": [
       "resources/ts/bootstrap.ts",
       "_lang-BINodpp-.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
@@ -120,8 +120,8 @@
     "file": "assets/ns-reorder-popup-DWLlQXbl.css",
     "src": "_ns-reorder-popup-DWLlQXbl.css"
   },
-  "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js": {
-    "file": "assets/ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+  "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js": {
+    "file": "assets/ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
     "name": "ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang",
     "imports": [
       "_lang-BINodpp-.js",
@@ -136,17 +136,17 @@
       "assets/ns-reorder-popup-DWLlQXbl.css"
     ]
   },
-  "_pos-layout-state-BPljUCd5.js": {
-    "file": "assets/pos-layout-state-BPljUCd5.js",
+  "_pos-layout-state-Ho2zh48S.js": {
+    "file": "assets/pos-layout-state-Ho2zh48S.js",
     "name": "pos-layout-state",
     "imports": [
       "resources/ts/bootstrap.ts",
       "_lang-BINodpp-.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-orders-preview-popup-BVR0rdq1.js",
+      "_ns-orders-preview-popup-DanOn2ry.js",
       "_currency-D3_TCvZd.js"
     ]
   },
@@ -176,11 +176,11 @@
       "_runtime-core.esm-bundler-ntalsVy1.js"
     ]
   },
-  "_select-api-entities-CEA8-ybn.js": {
-    "file": "assets/select-api-entities-CEA8-ybn.js",
+  "_select-api-entities-DMLh8foJ.js": {
+    "file": "assets/select-api-entities-DMLh8foJ.js",
     "name": "select-api-entities",
     "imports": [
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "resources/ts/bootstrap.ts",
       "_join-array-BIBvzu4q.js"
     ]
@@ -373,14 +373,14 @@
     ]
   },
   "resources/ts/app-init.ts": {
-    "file": "assets/app-init-apmw890a.js",
+    "file": "assets/app-init-C9zCD0f9.js",
     "name": "app-init",
     "src": "resources/ts/app-init.ts",
     "isEntry": true,
     "imports": [
       "_preload-helper-PPVm8Dsz.js",
       "_time-DRuim9eW.js",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_ns-hotpress-BNsPSP9W.js",
       "resources/ts/bootstrap.ts",
@@ -388,7 +388,7 @@
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_currency-D3_TCvZd.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_ns-avatar-image-DwRGrD3t.js"
@@ -403,8 +403,8 @@
       "resources/ts/pages/dashboard/procurements/manage-products.vue",
       "resources/ts/pages/dashboard/procurements/ns-procurement-invoice.vue",
       "resources/ts/pages/dashboard/ns-notifications.vue",
-      "_components-DsD7agRA.js",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
+      "_components-D_76dmES.js",
       "resources/ts/pages/dashboard/transactions/ns-transaction.vue",
       "resources/ts/pages/dashboard/home/ns-dashboard.vue",
       "resources/ts/pages/dashboard/reports/ns-low-stock-report.vue",
@@ -435,18 +435,18 @@
     "isEntry": true
   },
   "resources/ts/auth.ts": {
-    "file": "assets/auth-DImRyjyS.js",
+    "file": "assets/auth-BdiOjbg3.js",
     "name": "auth",
     "src": "resources/ts/auth.ts",
     "isEntry": true,
     "imports": [
       "_preload-helper-PPVm8Dsz.js",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_ns-hotpress-BNsPSP9W.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_lang-BINodpp-.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_currency-D3_TCvZd.js",
@@ -503,17 +503,17 @@
     ]
   },
   "resources/ts/dev.ts": {
-    "file": "assets/dev-6G5ZakIW.js",
+    "file": "assets/dev-zihy_hNJ.js",
     "name": "dev",
     "src": "resources/ts/dev.ts",
     "isEntry": true,
     "imports": [
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
       "_vue-router-D_q31BJW.js",
       "resources/ts/bootstrap.ts",
       "__plugin-vue_export-helper-DlAUqK2U.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_lang-BINodpp-.js",
@@ -615,14 +615,14 @@
     ]
   },
   "resources/ts/pages/dashboard/modules.vue": {
-    "file": "assets/modules-DCRp277A.js",
+    "file": "assets/modules-CvAL3LkI.js",
     "name": "modules",
     "src": "resources/ts/pages/dashboard/modules.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
       "_lang-BINodpp-.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
@@ -631,7 +631,7 @@
     ]
   },
   "resources/ts/pages/dashboard/modules/ns-marketplace.vue": {
-    "file": "assets/ns-marketplace-BzFkd2GY.js",
+    "file": "assets/ns-marketplace-DaNlNQFZ.js",
     "name": "ns-marketplace",
     "src": "resources/ts/pages/dashboard/modules/ns-marketplace.vue",
     "isDynamicEntry": true,
@@ -639,7 +639,7 @@
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "resources/ts/bootstrap.ts",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
       "_currency-D3_TCvZd.js",
       "_lang-BINodpp-.js",
@@ -647,15 +647,15 @@
     ]
   },
   "resources/ts/pages/dashboard/ns-notifications.vue": {
-    "file": "assets/ns-notifications-BsyHdbUO.js",
+    "file": "assets/ns-notifications-TeYXMxry.js",
     "name": "ns-notifications",
     "src": "resources/ts/pages/dashboard/ns-notifications.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
       "_lang-BINodpp-.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
-      "_components-DsD7agRA.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
+      "_components-D_76dmES.js",
       "_currency-D3_TCvZd.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
@@ -681,20 +681,20 @@
     ]
   },
   "resources/ts/pages/dashboard/ns-settings.vue": {
-    "file": "assets/ns-settings-BtoBjiE2.js",
+    "file": "assets/ns-settings-C5KCcF_d.js",
     "name": "ns-settings",
     "src": "resources/ts/pages/dashboard/ns-settings.vue",
     "isDynamicEntry": true,
     "imports": [
       "_lang-BINodpp-.js",
       "resources/ts/bootstrap.ts",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_currency-D3_TCvZd.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_ns-avatar-image-DwRGrD3t.js"
     ]
@@ -712,21 +712,21 @@
     ]
   },
   "resources/ts/pages/dashboard/pos/header-buttons/ns-pos-customers-button.vue": {
-    "file": "assets/ns-pos-customers-button-C63UzuBb.js",
+    "file": "assets/ns-pos-customers-button-B0BGkONF.js",
     "name": "ns-pos-customers-button",
     "src": "resources/ts/pages/dashboard/pos/header-buttons/ns-pos-customers-button.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
       "_lang-BINodpp-.js",
-      "_pos-layout-state-BPljUCd5.js",
+      "_pos-layout-state-Ho2zh48S.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_currency-D3_TCvZd.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
-      "_ns-orders-preview-popup-BVR0rdq1.js"
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
+      "_ns-orders-preview-popup-DanOn2ry.js"
     ]
   },
   "resources/ts/pages/dashboard/pos/header-buttons/ns-pos-dashboard-button.vue": {
@@ -741,13 +741,13 @@
     ]
   },
   "resources/ts/pages/dashboard/pos/header-buttons/ns-pos-order-type-button.vue": {
-    "file": "assets/ns-pos-order-type-button-BbA-I_Gl.js",
+    "file": "assets/ns-pos-order-type-button-DeCGNugE.js",
     "name": "ns-pos-order-type-button",
     "src": "resources/ts/pages/dashboard/pos/header-buttons/ns-pos-order-type-button.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_pos-layout-state-BPljUCd5.js",
+      "_pos-layout-state-Ho2zh48S.js",
       "_lang-BINodpp-.js",
       "_action-permissions-CShvGI3N.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
@@ -755,19 +755,19 @@
       "_currency-D3_TCvZd.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
-      "_ns-orders-preview-popup-BVR0rdq1.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
+      "_ns-orders-preview-popup-DanOn2ry.js",
       "_browser-BugcKTTn.js"
     ]
   },
   "resources/ts/pages/dashboard/pos/header-buttons/ns-pos-pending-orders-button.vue": {
-    "file": "assets/ns-pos-pending-orders-button-BVvVHuWl.js",
+    "file": "assets/ns-pos-pending-orders-button-BRXvc9s4.js",
     "name": "ns-pos-pending-orders-button",
     "src": "resources/ts/pages/dashboard/pos/header-buttons/ns-pos-pending-orders-button.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_currency-D3_TCvZd.js",
       "_lang-BINodpp-.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
@@ -777,13 +777,13 @@
     ]
   },
   "resources/ts/pages/dashboard/pos/header-buttons/ns-pos-registers-button.vue": {
-    "file": "assets/ns-pos-registers-button-DgMAhAMy.js",
+    "file": "assets/ns-pos-registers-button-e80Nnj-P.js",
     "name": "ns-pos-registers-button",
     "src": "resources/ts/pages/dashboard/pos/header-buttons/ns-pos-registers-button.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_lang-BINodpp-.js",
       "_currency-D3_TCvZd.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
@@ -793,13 +793,13 @@
     ]
   },
   "resources/ts/pages/dashboard/pos/header-buttons/ns-pos-reset-button.vue": {
-    "file": "assets/ns-pos-reset-button-KitDuLRg.js",
+    "file": "assets/ns-pos-reset-button-DqUlSTfq.js",
     "name": "ns-pos-reset-button",
     "src": "resources/ts/pages/dashboard/pos/header-buttons/ns-pos-reset-button.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_lang-BINodpp-.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
@@ -809,7 +809,7 @@
     ]
   },
   "resources/ts/pages/dashboard/pos/ns-pos-cart.vue": {
-    "file": "assets/ns-pos-cart-mtxQfX4q.js",
+    "file": "assets/ns-pos-cart-BpAMHuxs.js",
     "name": "ns-pos-cart",
     "src": "resources/ts/pages/dashboard/pos/ns-pos-cart.vue",
     "isDynamicEntry": true,
@@ -817,27 +817,27 @@
       "resources/ts/bootstrap.ts",
       "_currency-D3_TCvZd.js",
       "_lang-BINodpp-.js",
-      "_ns-pos-product-entry-toolbar-BRoDVBnS.js",
-      "_pos-layout-state-BPljUCd5.js",
+      "_ns-pos-product-entry-toolbar-DolN2LhK.js",
+      "_pos-layout-state-Ho2zh48S.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_action-permissions-CShvGI3N.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
-      "_ns-orders-preview-popup-BVR0rdq1.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
+      "_ns-orders-preview-popup-DanOn2ry.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_browser-BugcKTTn.js",
       "_product-unit-CO85AuXO.js"
     ]
   },
   "resources/ts/pages/dashboard/pos/ns-pos-grid.vue": {
-    "file": "assets/ns-pos-grid-DPMxPJYK.js",
+    "file": "assets/ns-pos-grid-xGWGPJyd.js",
     "name": "ns-pos-grid",
     "src": "resources/ts/pages/dashboard/pos/ns-pos-grid.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_ns-pos-product-entry-toolbar-BRoDVBnS.js",
+      "_ns-pos-product-entry-toolbar-DolN2LhK.js",
       "_lang-BINodpp-.js",
       "_currency-D3_TCvZd.js",
       "_product-unit-CO85AuXO.js",
@@ -845,19 +845,19 @@
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_browser-BugcKTTn.js"
     ]
   },
   "resources/ts/pages/dashboard/pos/ns-pos.vue": {
-    "file": "assets/ns-pos-DY8gREuk.js",
+    "file": "assets/ns-pos-DALg7UDz.js",
     "name": "ns-pos",
     "src": "resources/ts/pages/dashboard/pos/ns-pos.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/pages/dashboard/pos/ns-pos-cart.vue",
       "resources/ts/pages/dashboard/pos/ns-pos-grid.vue",
-      "_pos-layout-state-BPljUCd5.js",
+      "_pos-layout-state-Ho2zh48S.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "resources/ts/bootstrap.ts",
@@ -865,28 +865,28 @@
       "_lang-BINodpp-.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-pos-product-entry-toolbar-BRoDVBnS.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-pos-product-entry-toolbar-DolN2LhK.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_browser-BugcKTTn.js",
       "_product-unit-CO85AuXO.js",
       "_action-permissions-CShvGI3N.js",
-      "_ns-orders-preview-popup-BVR0rdq1.js"
+      "_ns-orders-preview-popup-DanOn2ry.js"
     ]
   },
   "resources/ts/pages/dashboard/procurements/manage-products.vue": {
-    "file": "assets/manage-products-8SLKV20k.js",
+    "file": "assets/manage-products-ZSBUehj0.js",
     "name": "manage-products",
     "src": "resources/ts/pages/dashboard/procurements/manage-products.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_lang-BINodpp-.js",
       "_currency-D3_TCvZd.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_ns-avatar-image-DwRGrD3t.js"
@@ -899,7 +899,7 @@
     "isDynamicEntry": true
   },
   "resources/ts/pages/dashboard/procurements/ns-procurement.vue": {
-    "file": "assets/ns-procurement-D-2F3QSo.js",
+    "file": "assets/ns-procurement-pivBGb7A.js",
     "name": "ns-procurement",
     "src": "resources/ts/pages/dashboard/procurements/ns-procurement.vue",
     "isDynamicEntry": true,
@@ -909,9 +909,9 @@
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_currency-D3_TCvZd.js",
-      "_components-DsD7agRA.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
-      "_select-api-entities-CEA8-ybn.js",
+      "_components-D_76dmES.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
+      "_select-api-entities-DMLh8foJ.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_ns-avatar-CMWQ3aIc.js",
@@ -932,14 +932,14 @@
     ]
   },
   "resources/ts/pages/dashboard/products/ns-stock-adjustment.vue": {
-    "file": "assets/ns-stock-adjustment-g7_4CBc7.js",
+    "file": "assets/ns-stock-adjustment-ChODUOeU.js",
     "name": "ns-stock-adjustment",
     "src": "resources/ts/pages/dashboard/products/ns-stock-adjustment.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
       "_ns-procurement-quantity-BvWecoxy.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_lang-BINodpp-.js",
       "_currency-D3_TCvZd.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
@@ -949,14 +949,14 @@
     ]
   },
   "resources/ts/pages/dashboard/profile/ns-guides.vue": {
-    "file": "assets/ns-guides-BQlvidp3.js",
+    "file": "assets/ns-guides-chwQ2-rh.js",
     "name": "ns-guides",
     "src": "resources/ts/pages/dashboard/profile/ns-guides.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
       "_lang-BINodpp-.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_currency-D3_TCvZd.js",
       "_vue.esm-bundler-h-8n22sy.js",
@@ -965,7 +965,7 @@
     ]
   },
   "resources/ts/pages/dashboard/profile/ns-token.vue": {
-    "file": "assets/ns-token-B5lVupLQ.js",
+    "file": "assets/ns-token-BdEF0V0S.js",
     "name": "ns-token",
     "src": "resources/ts/pages/dashboard/profile/ns-token.vue",
     "isDynamicEntry": true,
@@ -973,7 +973,7 @@
       "resources/ts/bootstrap.ts",
       "_lang-BINodpp-.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_browser-BugcKTTn.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
@@ -982,39 +982,39 @@
     ]
   },
   "resources/ts/pages/dashboard/reports/ns-best-products-report.vue": {
-    "file": "assets/ns-best-products-report-DjirRGd4.js",
+    "file": "assets/ns-best-products-report-BJ_LlCm0.js",
     "name": "ns-best-products-report",
     "src": "resources/ts/pages/dashboard/reports/ns-best-products-report.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_currency-D3_TCvZd.js",
       "_lang-BINodpp-.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_ns-avatar-image-DwRGrD3t.js"
     ]
   },
   "resources/ts/pages/dashboard/reports/ns-cash-flow-report.vue": {
-    "file": "assets/ns-cash-flow-report-CwD_FBb-.js",
+    "file": "assets/ns-cash-flow-report-BtjH1xtY.js",
     "name": "ns-cash-flow-report",
     "src": "resources/ts/pages/dashboard/reports/ns-cash-flow-report.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_lang-BINodpp-.js",
       "_currency-D3_TCvZd.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_ns-avatar-image-DwRGrD3t.js"
     ]
@@ -1032,15 +1032,15 @@
     ]
   },
   "resources/ts/pages/dashboard/reports/ns-low-stock-report.vue": {
-    "file": "assets/ns-low-stock-report-DEhx4TQF.js",
+    "file": "assets/ns-low-stock-report-YqoH6YhE.js",
     "name": "ns-low-stock-report",
     "src": "resources/ts/pages/dashboard/reports/ns-low-stock-report.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "resources/ts/bootstrap.ts",
       "_lang-BINodpp-.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_currency-D3_TCvZd.js",
       "_join-array-BIBvzu4q.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
@@ -1052,55 +1052,55 @@
     ]
   },
   "resources/ts/pages/dashboard/reports/ns-payment-types-report.vue": {
-    "file": "assets/ns-payment-types-report-Dhy2-0-P.js",
+    "file": "assets/ns-payment-types-report-CJlVNt2F.js",
     "name": "ns-payment-types-report",
     "src": "resources/ts/pages/dashboard/reports/ns-payment-types-report.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_lang-BINodpp-.js",
       "_currency-D3_TCvZd.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_ns-avatar-image-DwRGrD3t.js"
     ]
   },
   "resources/ts/pages/dashboard/reports/ns-profit-report.vue": {
-    "file": "assets/ns-profit-report-D4NqsnQE.js",
+    "file": "assets/ns-profit-report-CeJ2MQ0j.js",
     "name": "ns-profit-report",
     "src": "resources/ts/pages/dashboard/reports/ns-profit-report.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_lang-BINodpp-.js",
       "_currency-D3_TCvZd.js",
-      "_select-api-entities-CEA8-ybn.js",
+      "_select-api-entities-DMLh8foJ.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_ns-avatar-image-DwRGrD3t.js",
       "_join-array-BIBvzu4q.js"
     ]
   },
   "resources/ts/pages/dashboard/reports/ns-sale-report.vue": {
-    "file": "assets/ns-sale-report-BcqdX6w0.js",
+    "file": "assets/ns-sale-report-CvOFd21q.js",
     "name": "ns-sale-report",
     "src": "resources/ts/pages/dashboard/reports/ns-sale-report.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_lang-BINodpp-.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_currency-D3_TCvZd.js",
       "_join-array-BIBvzu4q.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
@@ -1112,53 +1112,53 @@
     ]
   },
   "resources/ts/pages/dashboard/reports/ns-sold-stock-report.vue": {
-    "file": "assets/ns-sold-stock-report-BKEpm2gJ.js",
+    "file": "assets/ns-sold-stock-report-scrEVAba.js",
     "name": "ns-sold-stock-report",
     "src": "resources/ts/pages/dashboard/reports/ns-sold-stock-report.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_lang-BINodpp-.js",
       "_currency-D3_TCvZd.js",
-      "_select-api-entities-CEA8-ybn.js",
+      "_select-api-entities-DMLh8foJ.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_ns-avatar-image-DwRGrD3t.js",
       "_join-array-BIBvzu4q.js"
     ]
   },
   "resources/ts/pages/dashboard/reports/ns-stock-combined-report.vue": {
-    "file": "assets/ns-stock-combined-report-gCTc2f-s.js",
+    "file": "assets/ns-stock-combined-report-BYoxLeoR.js",
     "name": "ns-stock-combined-report",
     "src": "resources/ts/pages/dashboard/reports/ns-stock-combined-report.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
       "_lang-BINodpp-.js",
-      "_select-api-entities-CEA8-ybn.js",
+      "_select-api-entities-DMLh8foJ.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_currency-D3_TCvZd.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_join-array-BIBvzu4q.js"
     ]
   },
   "resources/ts/pages/dashboard/reports/ns-yearly-report.vue": {
-    "file": "assets/ns-yearly-report-DAojG89T.js",
+    "file": "assets/ns-yearly-report-12DKOaYn.js",
     "name": "ns-yearly-report",
     "src": "resources/ts/pages/dashboard/reports/ns-yearly-report.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_components-DsD7agRA.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_components-D_76dmES.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_lang-BINodpp-.js",
       "_currency-D3_TCvZd.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
@@ -1210,13 +1210,13 @@
     ]
   },
   "resources/ts/pages/dashboard/transactions/ns-transaction.vue": {
-    "file": "assets/ns-transaction-g0lHNEiI.js",
+    "file": "assets/ns-transaction-CW4g02g3.js",
     "name": "ns-transaction",
     "src": "resources/ts/pages/dashboard/transactions/ns-transaction.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_lang-BINodpp-.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_currency-D3_TCvZd.js",
@@ -1226,13 +1226,13 @@
     ]
   },
   "resources/ts/pages/dashboard/transactions/ns-transactions-rules.vue": {
-    "file": "assets/ns-transactions-rules-CMW-CYCn.js",
+    "file": "assets/ns-transactions-rules-76bWaXXp.js",
     "name": "ns-transactions-rules",
     "src": "resources/ts/pages/dashboard/transactions/ns-transactions-rules.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/ts/bootstrap.ts",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
@@ -1283,15 +1283,15 @@
     ]
   },
   "resources/ts/popups.ts": {
-    "file": "assets/popups-C0iBtxza.js",
+    "file": "assets/popups-BiSgMKY2.js",
     "name": "popups",
     "src": "resources/ts/popups.ts",
     "isEntry": true,
     "imports": [
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
-      "_ns-orders-preview-popup-BVR0rdq1.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
+      "_ns-orders-preview-popup-DanOn2ry.js",
       "_ns-procurement-quantity-BvWecoxy.js",
       "_currency-D3_TCvZd.js",
       "resources/ts/bootstrap.ts",
@@ -1304,22 +1304,22 @@
     ]
   },
   "resources/ts/pos-init.ts": {
-    "file": "assets/pos-init-DgFrGqQU.js",
+    "file": "assets/pos-init-CN6kAFR7.js",
     "name": "pos-init",
     "src": "resources/ts/pos-init.ts",
     "isEntry": true,
     "imports": [
       "_preload-helper-PPVm8Dsz.js",
-      "_pos-layout-state-BPljUCd5.js",
+      "_pos-layout-state-Ho2zh48S.js",
       "_product-unit-CO85AuXO.js",
       "resources/ts/bootstrap.ts",
       "_lang-BINodpp-.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_currency-D3_TCvZd.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-orders-preview-popup-BVR0rdq1.js",
+      "_ns-orders-preview-popup-DanOn2ry.js",
       "_vue.esm-bundler-h-8n22sy.js"
     ],
     "dynamicImports": [
@@ -1332,14 +1332,14 @@
     ]
   },
   "resources/ts/pos.ts": {
-    "file": "assets/pos-LoDUmVO6.js",
+    "file": "assets/pos-C9Ts1UDv.js",
     "name": "pos",
     "src": "resources/ts/pos.ts",
     "isEntry": true,
     "imports": [
       "_preload-helper-PPVm8Dsz.js",
       "_time-DRuim9eW.js",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_ns-hotpress-BNsPSP9W.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
@@ -1347,7 +1347,7 @@
       "resources/ts/bootstrap.ts",
       "_currency-D3_TCvZd.js",
       "_lang-BINodpp-.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_ns-avatar-image-DwRGrD3t.js"
@@ -1359,16 +1359,16 @@
     ]
   },
   "resources/ts/setup.ts": {
-    "file": "assets/setup-1W4XGoVp.js",
+    "file": "assets/setup-BuWP9D-L.js",
     "name": "setup",
     "src": "resources/ts/setup.ts",
     "isEntry": true,
     "imports": [
       "_preload-helper-PPVm8Dsz.js",
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_vue-router-D_q31BJW.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_lang-BINodpp-.js",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
@@ -1385,19 +1385,19 @@
     ]
   },
   "resources/ts/update.ts": {
-    "file": "assets/update-DpEswX_1.js",
+    "file": "assets/update-CoJ1Um-2.js",
     "name": "update",
     "src": "resources/ts/update.ts",
     "isEntry": true,
     "imports": [
-      "_components-DsD7agRA.js",
+      "_components-D_76dmES.js",
       "_vue.esm-bundler-h-8n22sy.js",
       "_lang-BINodpp-.js",
       "resources/ts/bootstrap.ts",
       "__plugin-vue_export-helper-DlAUqK2U.js",
       "_runtime-core.esm-bundler-ntalsVy1.js",
       "_runtime-dom.esm-bundler-C_0xrLHw.js",
-      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-D9LVoPR9.js",
+      "_ns-reorder-popup.vue_vue_type_style_index_0_scoped_2f7fa47e_lang-DQ-wN5V8.js",
       "_currency-D3_TCvZd.js",
       "_ns-avatar-CMWQ3aIc.js",
       "_ns-avatar-image-DwRGrD3t.js"

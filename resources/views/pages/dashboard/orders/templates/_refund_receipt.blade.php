@@ -10,12 +10,16 @@ $ordersService  =   app()->make( OrdersService::class );
         <div class="flex items-center justify-center">
             <h3 class="text-3xl font-bold">{{ ns()->option->get( 'ns_store_name' ) }}</h3>
         </div>
+        @php
+            $storeAddress = trim( (string) ( ns()->option->get( 'ns_store_address' ) ?: '' ) );
+            $storeCity = trim( (string) ( ns()->option->get( 'ns_store_city' ) ?: '' ) );
+        @endphp
         <div class="px-2 pt-2 text-center text-sm text-black">
-            @if ( ! empty( ns()->option->get( 'ns_store_address' ) ) )
-            <div>{{ ns()->option->get( 'ns_store_address' ) }}</div>
+            @if ( $storeAddress !== '' )
+            <div>{{ $storeAddress }}</div>
             @endif
-            @if ( ! empty( ns()->option->get( 'ns_store_city' ) ) )
-            <div>{{ ns()->option->get( 'ns_store_city' ) }}</div>
+            @if ( $storeCity !== '' )
+            <div>{{ $storeCity }}</div>
             @endif
             <div>{{ __( 'Order' ) }}: {{ $refund->order->code }}</div>
             <div>{{ __( 'Date' ) }}: {{ ns()->date->getFormatted( $refund->order->created_at ) }}</div>

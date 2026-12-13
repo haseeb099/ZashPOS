@@ -82,6 +82,10 @@ class CashRegistersService
         $registerHistory->description = $description;
         $registerHistory->save();
 
+        $expected = ns()->currency->define( $register->balance )->toFloat();
+        $counted = ns()->currency->define( $amount )->toFloat();
+        $difference = ns()->currency->define( $counted )->subtractBy( $expected )->toFloat();
+
         $register->status = Register::STATUS_CLOSED;
         $register->used_by = null;
         $register->balance = 0;
@@ -93,6 +97,10 @@ class CashRegistersService
             'data' => [
                 'register' => $register,
                 'history' => $registerHistory,
+                'expected' => $expected,
+                'counted' => $counted,
+                'difference' => $difference,
+                'z_report_url' => ns()->url( '/dashboard/cash-registers/z-report/' . $register->id ),
             ],
         ];
     }
@@ -508,6 +516,7 @@ class CashRegistersService
         $register->status_label = $this->getRegisterStatusLabel( $register->status );
         $register->opening_balance = 0;
         $register->total_sale_amount = 0;
+        $register->total_refund_amount = 0;
 
         if ( $register->status === Register::STATUS_OPENED ) {
             $history = $register->history()
@@ -516,9 +525,18 @@ class CashRegistersService
 
             $register->opening_balance = $history->value;
 
-            $register->total_sale_amount = Order::paid()
+            $sessionOrders = Order::query()
+                ->reportable()
                 ->where( 'register_id', $register->id )
-                ->where( 'created_at', '>=', $history->created_at )
+                ->where( 'created_at', '>=', $history->created_at );
+
+            /**
+             * Sales is the remaining total of paid, partial, and refunded orders.
+             * A partially refunded order stays in the figure at its net total.
+             */
+            $register->total_sale_amount = (float) ( clone $sessionOrders )->sum( 'total' );
+            $register->total_refund_amount = (float) OrderRefund::query()
+                ->whereIn( 'order_id', ( clone $sessionOrders )->select( 'id' ) )
                 ->sum( 'total' );
         }
 

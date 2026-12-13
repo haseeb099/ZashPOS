@@ -106,6 +106,14 @@ export default {
             return ( this.refundShipping ? this.order.shipping : 0 );
         }
     },
+    watch: {
+        total: {
+            immediate: true,
+            handler( amount ) {
+                this.screen = amount;
+            },
+        },
+    },
     data() {
         return {
             isSubmitting: false,

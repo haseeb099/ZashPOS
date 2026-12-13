@@ -685,6 +685,89 @@ class MoneyPathReadinessTest extends TestCase
         $hidden->assertSee( $soap->name );
     }
 
+    public function test_register_sales_include_partial_refunds_and_closing_reports_the_count(): void
+    {
+        ns()->option->set( 'ns_pos_registers_enabled', 'yes' );
+        ns()->option->set( 'ns_store_address', 'ONLY-WHEN-SET' );
+
+        $register = $this->openRegister( 'Sales Summary' );
+        $customer = $this->attemptCreateCustomer();
+        $first = $this->stockedProduct();
+        $second = $this->stockedProduct( $first->id );
+        $unit = fn ( Product $product ) => $product->unit_quantities->first()->id;
+
+        $kept = $this->placeOrder( $customer, [
+            [
+                'product_id' => $first->id,
+                'quantity' => 1,
+                'unit_price' => 5,
+                'unit_quantity_id' => $unit( $first ),
+            ],
+        ], [
+            'register_id' => $register->id,
+            'payments' => [
+                [ 'identifier' => OrderPayment::PAYMENT_CASH, 'value' => 5 ],
+            ],
+        ] );
+
+        $split = $this->placeOrder( $customer, [
+            [
+                'product_id' => $first->id,
+                'quantity' => 1,
+                'unit_price' => 2,
+                'unit_quantity_id' => $unit( $first ),
+            ],
+            [
+                'product_id' => $second->id,
+                'quantity' => 1,
+                'unit_price' => 4,
+                'unit_quantity_id' => $unit( $second ),
+            ],
+        ], [
+            'register_id' => $register->id,
+            'payments' => [
+                [ 'identifier' => OrderPayment::PAYMENT_CASH, 'value' => 6 ],
+            ],
+        ] );
+
+        $refundedLine = collect( $split[ 'products' ] )->firstWhere( 'unit_price', 2 ) ?? $split[ 'products' ][0];
+        $this->refundOrder( $split, OrderPayment::PAYMENT_CASH, [
+            [
+                'id' => $refundedLine[ 'id' ],
+                'quantity' => 1,
+                'unit_price' => $refundedLine[ 'unit_price' ],
+                'condition' => OrderProductRefund::CONDITION_UNSPOILED,
+                'description' => 'Partial',
+            ],
+        ] );
+
+        $remaining = (float) Order::find( $split[ 'id' ] )->total;
+        $details = app( CashRegistersService::class )->getRegisterDetails( $register->fresh() );
+
+        $this->assertEquals( (float) $kept[ 'total' ] + $remaining, (float) $details->total_sale_amount );
+        $this->assertGreaterThan( (float) $kept[ 'total' ], (float) $details->total_sale_amount );
+        $this->assertGreaterThan( 0, (float) $details->total_refund_amount );
+
+        $withAddress = $this->withSession( $this->app[ 'session' ]->all() )
+            ->get( 'dashboard/orders/receipt/' . $kept[ 'id' ] );
+        $withAddress->assertSee( 'ONLY-WHEN-SET' );
+
+        ns()->option->set( 'ns_store_address', '' );
+        ns()->option->set( 'ns_store_city', '' );
+        $withoutAddress = $this->withSession( $this->app[ 'session' ]->all() )
+            ->get( 'dashboard/orders/receipt/' . $kept[ 'id' ] );
+        $withoutAddress->assertDontSee( 'ONLY-WHEN-SET' );
+        $withoutAddress->assertSee( (string) ns()->option->get( 'ns_store_name' ) );
+
+        $balance = (float) $register->fresh()->balance;
+        $closed = app( CashRegistersService::class )->closeRegister( $register->fresh(), $balance, 'counted' );
+
+        $this->assertEquals( $balance, (float) $closed[ 'data' ][ 'expected' ] );
+        $this->assertEquals( $balance, (float) $closed[ 'data' ][ 'counted' ] );
+        $this->assertEquals( 0.0, (float) $closed[ 'data' ][ 'difference' ] );
+        $this->assertStringContainsString( '/dashboard/cash-registers/z-report/' . $register->id, $closed[ 'data' ][ 'z_report_url' ] );
+    }
+
     /**
      * @param  array<int, array<string, mixed>> $lines
      * @param  array<string, mixed>             $extra

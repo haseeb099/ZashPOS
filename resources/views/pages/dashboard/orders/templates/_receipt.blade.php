@@ -15,31 +15,42 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
             <img src="{{ ns()->option->get( 'ns_invoice_receipt_logo' ) }}" alt="{{ ns()->option->get( 'ns_store_name' ) }}">
             @endif
         </div>
+        @php
+            $storeAddress = trim( (string) ( ns()->option->get( 'ns_store_address' ) ?: '' ) );
+            $storeCity = trim( (string) ( ns()->option->get( 'ns_store_city' ) ?: '' ) );
+            $storePhone = trim( (string) ( ns()->option->get( 'ns_store_phone' ) ?: '' ) );
+        @endphp
         <div class="px-2 pt-2 text-center text-sm text-black">
-            @if ( ! empty( ns()->option->get( 'ns_store_address' ) ) )
-            <div>{{ ns()->option->get( 'ns_store_address' ) }}</div>
+            @if ( $storeAddress !== '' )
+            <div>{{ $storeAddress }}</div>
             @endif
-            @if ( ! empty( ns()->option->get( 'ns_store_city' ) ) )
-            <div>{{ ns()->option->get( 'ns_store_city' ) }}</div>
+            @if ( $storeCity !== '' )
+            <div>{{ $storeCity }}</div>
             @endif
-            @if ( ! empty( ns()->option->get( 'ns_store_phone' ) ) )
-            <div>{{ ns()->option->get( 'ns_store_phone' ) }}</div>
+            @if ( $storePhone !== '' )
+            <div>{{ $storePhone }}</div>
             @endif
             <div>{{ __( 'Order' ) }}: {{ $order->code }}</div>
             <div>{{ __( 'Date' ) }}: {{ ns()->date->getFormatted( $order->created_at ) }}</div>
             <div>{{ __( 'Customer' ) }}: {{ trim( ( $order->customer->first_name ?? '' ) . ' ' . ( $order->customer->last_name ?? '' ) ) }}</div>
             <div>{{ __( 'Cashier' ) }}: {{ $order->user->username ?? __( 'N/A' ) }}</div>
         </div>
+        @php
+            $receiptColumnA = trim( (string) $ordersService->orderTemplateMapping( 'ns_invoice_receipt_column_a', $order ) );
+            $receiptColumnB = trim( (string) $ordersService->orderTemplateMapping( 'ns_invoice_receipt_column_b', $order ) );
+        @endphp
+        @if ( $receiptColumnA !== '' || $receiptColumnB !== '' )
         <div class="p-2 border-b border-gray-700">
             <div class="flex flex-wrap -mx-2 text-sm">
                 <div class="px-2 w-1/2">
-                    {!! nl2br( $ordersService->orderTemplateMapping( 'ns_invoice_receipt_column_a', $order ) ) !!}
+                    {!! nl2br( $receiptColumnA ) !!}
                 </div>
                 <div class="px-2 w-1/2">
-                    {!! nl2br( $ordersService->orderTemplateMapping( 'ns_invoice_receipt_column_b', $order ) ) !!}
+                    {!! nl2br( $receiptColumnB ) !!}
                 </div>
             </div>
         </div>
+        @endif
         <div class="table w-full">
             <table class="w-full">
                 <thead>

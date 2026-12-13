@@ -166,6 +166,10 @@ export default {
                 <span class="">{{ __( 'Sales' ) }}</span>
                 <span class="font-bold">{{ nsCurrency( register.total_sale_amount ) }}</span>
             </div>
+            <div v-if="Number( register.total_refund_amount ) > 0" class="h-16 text-3xl bg-error-primary error flex items-center justify-between px-3">
+                <span class="">{{ __( 'Refunds' ) }}</span>
+                <span class="font-bold">{{ nsCurrency( register.total_refund_amount ) }}</span>
+            </div>
             <div class="h-16 text-3xl bg-success-primary success flex items-center justify-between px-3">
                 <span class="">{{ __( 'Balance' ) }}</span>
                 <span class="font-bold">{{ nsCurrency( register.balance ) }}</span>
