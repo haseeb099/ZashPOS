@@ -37,7 +37,7 @@
                                 <small>{{ product.unit.name }}</small>
                             </div>
                             <div class="flex items-center justify-center">
-                                <span class="py-1 flex items-center cursor-pointer border-b border-dashed border-info-primary">{{ nsCurrency( product.unit_price * product.quantity ) }}</span>
+                                <span class="py-1 flex items-center cursor-pointer border-b border-dashed border-info-primary">{{ nsCurrency( lineRefundable( product ) ) }}</span>
                             </div>
                         </div>
                         <div class="flex">
@@ -91,6 +91,7 @@ import { __ } from '~/libraries/lang';
 import Print from '~/libraries/print';
 import { nsNumpad } from '~/components/components';
 import { nsCurrency } from '~/filters/currency';
+import { refundPayout } from '~/libraries/refund-amount.js';
 
 export default {
     components: {
@@ -99,12 +100,7 @@ export default {
     props: [ 'order' ],
     computed: {
         total() {
-            if ( this.refundables.length > 0 ) {
-                return this.refundables.map( product => parseFloat( product.unit_price ) * parseFloat( product.quantity ) )
-                    .reduce( ( before, after ) => before + after ) + this.shippingFees;
-            }
-
-            return 0 + this.shippingFees;
+            return this.refundableAmount();
         },
         shippingFees() {
             return ( this.refundShipping ? this.order.shipping : 0 );
@@ -146,12 +142,58 @@ export default {
             this.screen     =   value;
         },
 
+        currencyPrecision() {
+            const configured = parseInt( ns?.currency?.ns_currency_precision ?? '2', 10 );
+
+            return Number.isFinite( configured ) ? configured : 2;
+        },
+
+        refundPayload() {
+            const refunds = this.order.refunds || [];
+
+            return {
+                subtotal: this.order.subtotal,
+                discount: this.order.discount,
+                coupons: this.order.total_coupons,
+                taxType: this.order.tax_type,
+                lines: this.refundables.map( product => ({
+                    unit_price: product.unit_price,
+                    quantity: product.quantity,
+                    tax_value: product.tax_value,
+                    original_quantity: product.original_quantity,
+                })),
+                shipping: this.shippingFees,
+                tendered: this.order.tendered,
+                orderTotal: this.order.total,
+                alreadyRefunded: refunds.reduce( ( sum, refund ) => sum + Number( refund.total || 0 ), 0 ),
+                precision: this.currencyPrecision(),
+            };
+        },
+
+        refundableAmount() {
+            return refundPayout( this.refundPayload() );
+        },
+
+        lineRefundable( product ) {
+            return refundPayout({
+                ...this.refundPayload(),
+                lines: [{
+                    unit_price: product.unit_price,
+                    quantity: product.quantity,
+                    tax_value: product.tax_value,
+                    original_quantity: product.original_quantity,
+                }],
+                shipping: 0,
+            });
+        },
+
+        syncRefundScreen() {
+            this.screen = this.refundableAmount();
+        },
+
         toggleRefundShipping( event ) {
             this.refundShipping     =   event;
-
-            if ( this.refundShipping ) {
-
-            }
+            this.syncRefundScreen();
         },
 
         proceedPayment() {
@@ -163,7 +205,7 @@ export default {
                 return nsSnackBar.error( __( 'There is nothing to refund.' ) );
             }
 
-            if ( this.screen === 0 ) {
+            if ( Number( this.screen ) <= 0 ) {
                 return nsSnackBar.error( __( 'Please provide a valid payment amount.' ) );
             }
 
@@ -242,6 +284,7 @@ export default {
             const product    =   { ...currentProduct[0], ...{
                 condition: '',
                 description: '',
+                original_quantity: currentProduct[0].quantity,
             }};
 
             const promise   =   new Promise( ( resolve, reject ) => {
@@ -253,8 +296,10 @@ export default {
                  * this will set the quantity to be equal to the 
                  * remaining available quantity
                  */
-                product.quantity    =   this.getProductOriginalQuantity( product.id ) - this.getProductUsedQuantity( product.id );
+                product.original_quantity = this.getProductOriginalQuantity( product.id );
+                product.quantity    =   product.original_quantity - this.getProductUsedQuantity( product.id );
                 this.refundables.push( product );
+                this.syncRefundScreen();
             }, _ => _ )
         },
 
@@ -292,6 +337,7 @@ export default {
             promise.then( _updatedProduct => {
                 const productIndex  =   this.refundables.indexOf( product );
                 this.$set( this.refundables, productIndex, _updatedProduct );
+                this.syncRefundScreen();
             }, _ => _ );
         },
 
@@ -323,6 +369,7 @@ export default {
                 if ( updatedProduct.quantity > this.getProductUsedQuantity( product.id ) - product.quantity ) {
                     const productIndex  =   this.refundables.indexOf( product );
                     this.$set( this.refundables, productIndex, updatedProduct );
+                    this.syncRefundScreen();
                 }
             });
         },
@@ -336,6 +383,7 @@ export default {
                         if ( action ) {
                             const index     =   this.refundables.indexOf( product );
                             this.refundables.splice( index, 1 );
+                            this.syncRefundScreen();
                         }
                     }
                 });

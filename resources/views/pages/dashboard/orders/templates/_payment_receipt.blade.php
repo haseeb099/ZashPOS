@@ -11,6 +11,14 @@ use App\Classes\Hook;
             <img src="{{ ns()->option->get( 'ns_invoice_receipt_logo' ) }}" alt="{{ ns()->option->get( 'ns_store_name' ) }}">
             @endif
         </div>
+        <div class="px-2 pt-2 text-center text-sm text-black">
+            @if ( ! empty( ns()->option->get( 'ns_store_address' ) ) )
+            <div>{{ ns()->option->get( 'ns_store_address' ) }}</div>
+            @endif
+            @if ( ! empty( ns()->option->get( 'ns_store_city' ) ) )
+            <div>{{ ns()->option->get( 'ns_store_city' ) }}</div>
+            @endif
+        </div>
         <div class="p-2 border-b border-gray-700">
             <div class="flex flex-wrap -mx-2 text-sm">
                 <div class="px-2 w-1/2">

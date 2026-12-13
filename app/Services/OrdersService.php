@@ -2162,7 +2162,9 @@ class OrdersService
             return $refundProduct->tax_value;
         } )->sum() ?: 0;
 
-        $orderRefund->tax_value = ns()->currency->define( $taxValue )->toFloat();
+        $orderRefund->tax_value = ( $allocation[ 'allocated_tax' ] ?? 0 ) > 0
+            ? $allocation[ 'allocated_tax' ]
+            : ns()->currency->define( $taxValue )->toFloat();
 
         /**
          * let's update the order refund total
@@ -2202,8 +2204,8 @@ class OrdersService
      * Net refund is the returned merchandise minus its share of discounts and coupons,
      * plus exclusive tax and refunded shipping, and never more than the amount still collected.
      *
-     * @param  array<string, mixed>                                                     $fields
-     * @return array{payout: float, allocated_coupon: float, allocated_discount: float}
+     * @param  array<string, mixed>                                                                           $fields
+     * @return array{payout: float, allocated_coupon: float, allocated_discount: float, allocated_tax: float}
      */
     private function allocateRefundPayout( Order $order, array $fields ): array
     {
@@ -2249,9 +2251,15 @@ class OrdersService
 
         if ( $share > 0 ) {
             $order->total_coupons = max( 0, $this->currencyService->define( (float) $order->total_coupons )->subtractBy( $allocatedCoupon )->rounded() );
+            $order->discount = max( 0, $this->currencyService->define( (float) $order->discount )->subtractBy( $allocatedDiscount )->rounded() );
 
-            if ( $order->discount_type !== 'percentage' ) {
-                $order->discount = max( 0, $this->currencyService->define( (float) $order->discount )->subtractBy( $allocatedDiscount )->rounded() );
+            /**
+             * Keep the remaining discount as a fixed amount. Recomputing a
+             * percentage on the reduced subtotal drifts a cent away from the payout.
+             */
+            if ( $order->discount_type === 'percentage' ) {
+                $order->discount_type = 'flat';
+                $order->discount_percentage = 0;
             }
         }
 
@@ -2259,6 +2267,7 @@ class OrdersService
             'payout' => $payout,
             'allocated_coupon' => $allocatedCoupon,
             'allocated_discount' => $allocatedDiscount,
+            'allocated_tax' => $allocatedTax,
         ];
     }
 
@@ -2287,6 +2296,9 @@ class OrdersService
          * proceeding a refund should reduce the quantity
          * available on the order for a specific product.
          */
+        $originalQuantity = (float) $orderProduct->quantity;
+        $originalTax = (float) $orderProduct->tax_value;
+
         $orderProduct->status = 'returned';
         $orderProduct->quantity -= floatval( $details[ 'quantity' ] );
 
@@ -2315,11 +2327,17 @@ class OrdersService
         $productRefund->order_product_id = $orderProduct->id;
         $productRefund->product_id = $orderProduct->product_id;
 
-        $productRefund->tax_value = $this->computeTaxFromOrderTaxes(
-            $order,
-            Currency::define( $details[ 'unit_price' ] )->multipliedBy( $details[ 'quantity' ] )->toFloat(),
-            ns()->option->get( 'ns_pos_tax_type' )
-        );
+        if ( $order->tax_type === 'exclusive' && $originalQuantity > 0 ) {
+            $productRefund->tax_value = $this->currencyService->define(
+                $originalTax * ( (float) $details[ 'quantity' ] / $originalQuantity )
+            )->rounded();
+        } else {
+            $productRefund->tax_value = $this->computeTaxFromOrderTaxes(
+                $order,
+                Currency::define( $details[ 'unit_price' ] )->multipliedBy( $details[ 'quantity' ] )->toFloat(),
+                ns()->option->get( 'ns_pos_tax_type' )
+            );
+        }
 
         $productRefund->save();
 
@@ -2933,6 +2951,9 @@ class OrdersService
         $template = ns()->option->get( $option, '' );
         $availableTags = [
             'store_name' => ns()->option->get( 'ns_store_name' ),
+            'store_address' => ns()->option->get( 'ns_store_address' ),
+            'store_city' => ns()->option->get( 'ns_store_city' ),
+            'store_pobox' => ns()->option->get( 'ns_store_pobox' ),
             'store_email' => ns()->option->get( 'ns_store_email' ),
             'store_phone' => ns()->option->get( 'ns_store_phone' ),
             'cashier_name' => $order->user->username,

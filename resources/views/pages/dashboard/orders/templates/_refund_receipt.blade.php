@@ -11,6 +11,20 @@ $ordersService  =   app()->make( OrdersService::class );
         <div class="flex items-center justify-center">
             <h3 class="text-3xl font-bold">{{ ns()->option->get( 'ns_store_name' ) }}</h3>
         </div>
+        <div class="px-2 pt-2 text-center text-sm text-black">
+            @if ( ! empty( ns()->option->get( 'ns_store_address' ) ) )
+            <div>{{ ns()->option->get( 'ns_store_address' ) }}</div>
+            @endif
+            @if ( ! empty( ns()->option->get( 'ns_store_city' ) ) )
+            <div>{{ ns()->option->get( 'ns_store_city' ) }}</div>
+            @endif
+            <div>{{ __( 'Order' ) }}: {{ $refund->order->code }}</div>
+            <div>{{ __( 'Date' ) }}: {{ ns()->date->getFormatted( $refund->order->created_at ) }}</div>
+            <div>{{ __( 'Customer' ) }}: {{ trim( ( $refund->order->customer->first_name ?? '' ) . ' ' . ( $refund->order->customer->last_name ?? '' ) ) }}</div>
+            @if ( (float) $refund->tax_value > 0 )
+            <div>{{ __( 'Tax' ) }}: {{ ns()->currency->define( $refund->tax_value ) }}</div>
+            @endif
+        </div>
         <div class="p-2 border-b border-gray-700">
             <div class="flex flex-wrap -mx-2 text-sm">
                 <div class="px-2 w-1/2">

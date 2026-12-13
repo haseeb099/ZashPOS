@@ -252,6 +252,11 @@ class MoneyPathReadinessTest extends TestCase
             ->get( 'dashboard/cash-registers/z-report/' . $register->id );
         $openedReport->assertOk();
         $openedReport->assertSee( $register->name );
+        $productTotal = ns()->currency->define(
+            collect( app( CashRegistersService::class )->getZReport( $register )->products )->sum( 'total_price' )
+        )->rounded();
+        $this->assertGreaterThan( 0, $productTotal );
+        $openedReport->assertSee( (string) $productTotal );
 
         $this->refundOrder( $cashOrder, OrderPayment::PAYMENT_CASH );
         $register->refresh();
@@ -444,6 +449,118 @@ class MoneyPathReadinessTest extends TestCase
 
         Artisan::call( 'schedule:list' );
         $this->assertStringContainsString( 'zashpos-annual-report', Artisan::output() );
+    }
+
+    public function test_product_tax_discount_refund_and_receipt_agree(): void
+    {
+        ns()->option->set( 'ns_pos_vat', 'products_vat' );
+        ns()->option->set( 'ns_pos_tax_type', 'exclusive' );
+        ns()->option->set( 'ns_pos_registers_enabled', 'yes' );
+        ns()->option->set( 'ns_store_address', '12 Market Street' );
+        ns()->option->set( 'ns_invoice_display_tax_breakdown', 'no' );
+
+        $group = new TaxGroup;
+        $group->name = 'Cart VAT ' . uniqid();
+        $group->author_id = auth()->id();
+        $group->save();
+
+        $tax = new Tax;
+        $tax->name = 'VAT 10';
+        $tax->rate = 10;
+        $tax->tax_group_id = $group->id;
+        $tax->author_id = auth()->id();
+        $tax->save();
+
+        $cola = $this->stockedProduct();
+        $soap = $this->stockedProduct( $cola->id );
+
+        foreach ( [ $cola, $soap ] as $product ) {
+            $product->tax_group_id = $group->id;
+            $product->tax_type = 'exclusive';
+            $product->save();
+        }
+
+        $register = $this->openRegister( 'Cart Agreement' );
+        $customer = $this->attemptCreateCustomer();
+        $order = $this->placeOrder( $customer, [
+            [
+                'product_id' => $cola->id,
+                'quantity' => 2,
+                'unit_price' => 1.50,
+                'unit_quantity_id' => $cola->unit_quantities->first()->id,
+                'tax_group_id' => $group->id,
+                'tax_type' => 'exclusive',
+                'tax_value' => 0,
+                'price_net' => 0,
+                'price_gross' => 0,
+            ],
+            [
+                'product_id' => $soap->id,
+                'quantity' => 1,
+                'unit_price' => 3.74,
+                'unit_quantity_id' => $soap->unit_quantities->first()->id,
+                'tax_group_id' => $group->id,
+                'tax_type' => 'exclusive',
+                'tax_value' => 0,
+                'price_net' => 0,
+                'price_gross' => 0,
+            ],
+        ], [
+            'discount_type' => 'percentage',
+            'discount_percentage' => 5,
+            'register_id' => $register->id,
+            'payments' => [
+                [
+                    'identifier' => OrderPayment::PAYMENT_CASH,
+                    'value' => 20,
+                ],
+            ],
+        ] );
+
+        $this->assertEquals( 0.67, (float) $order[ 'tax_value' ] );
+        $this->assertEquals( 0.34, (float) $order[ 'discount' ] );
+        $this->assertEquals( 7.07, (float) $order[ 'total' ] );
+        $this->assertEquals( 12.93, (float) $order[ 'change' ] );
+
+        $receipt = $this->withSession( $this->app[ 'session' ]->all() )
+            ->get( 'dashboard/orders/receipt/' . $order[ 'id' ] );
+        $receipt->assertOk();
+        $receipt->assertSee( '12 Market Street' );
+        $receipt->assertSee( __( 'Product Taxes' ) );
+        $receipt->assertDontSee( __( 'Unassigned Tax Group' ) );
+
+        $colaLine = collect( $order[ 'products' ] )->firstWhere( 'product_id', $cola->id );
+        $before = (float) $order[ 'total' ];
+        $refunded = $this->refundOrder( $order, OrderPayment::PAYMENT_CASH, [
+            [
+                'id' => $colaLine[ 'id' ],
+                'quantity' => 1,
+                'unit_price' => 1.50,
+                'condition' => OrderProductRefund::CONDITION_UNSPOILED,
+                'description' => 'Cola returned',
+            ],
+        ] );
+
+        $payout = (float) $refunded[ 'data' ][ 'orderRefund' ][ 'total' ];
+        $fresh = Order::find( $order[ 'id' ] );
+
+        $this->assertEquals( 1.57, $payout );
+        $this->assertEquals( 1.57, round( $before - (float) $fresh->total, 2 ) );
+        $this->assertEquals( 5.50, (float) $fresh->total );
+
+        $drawer = RegisterHistory::where( 'register_id', $register->id )
+            ->where( 'action', RegisterHistory::ACTION_REFUND )
+            ->first();
+        $this->assertNotNull( $drawer );
+        $this->assertEquals( 1.57, (float) $drawer->value );
+
+        $refundReceipt = $this->withSession( $this->app[ 'session' ]->all() )
+            ->get( 'dashboard/orders/refund-receipt/' . $refunded[ 'data' ][ 'orderRefund' ][ 'id' ] );
+        $refundReceipt->assertOk();
+        $refundReceipt->assertSee( $order[ 'code' ] );
+        $refundReceipt->assertSee( $customer->first_name );
+        $refundReceipt->assertSee( __( 'Unspoiled' ) );
+        $refundReceipt->assertSee( '12 Market Street' );
     }
 
     /**

@@ -118,6 +118,7 @@ import {
     cartSatisfiesCouponCategoryRestrictions,
     cartSatisfiesCouponProductRestrictions,
 } from '~/libraries/coupon-eligibility';
+import { couponCanBeUsed } from '~/libraries/coupon-window.js';
 
 export default {
     name: 'ns-pos-coupons-load-popup',
@@ -191,20 +192,15 @@ export default {
 
         apply() {
             try {
-                if ( 
-                    this.coupon.valid_hours_start !== null &&
-                    ! ns.date.moment.isAfter( this.coupon.valid_hours_start ) && 
-                    this.coupon.valid_hours_start.length > 0
-                ) {
-                    return nsSnackBar.error( __( 'The coupon is out from validity date range.' ) );
-                }
+                const now = ns?.date?.moment?.toDate ? ns.date.moment.toDate() : new Date();
+                const schedule = couponCanBeUsed( this.coupon, now );
 
-                if ( 
-                    this.coupon.valid_hours_end !== null &&
-                    ! ns.date.moment.isBefore( this.coupon.valid_hours_end ) &&
-                    this.coupon.valid_hours_end.length > 0 
-                ) {
-                    return nsSnackBar.error( __( 'The coupon is out from validity date range.' ) );
+                if ( ! schedule.ok ) {
+                    const message = schedule.reason === 'expired'
+                        ? __( 'Unable to use the coupon as it has expired.' )
+                        : __( 'Unable to use the coupon at this moment.' );
+
+                    return nsSnackBar.error( message );
                 }
 
                 if ( ! cartSatisfiesCouponProductRestrictions( this.coupon, this.order.products ) ) {

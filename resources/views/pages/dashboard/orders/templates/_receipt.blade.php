@@ -15,12 +15,15 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
             <img src="{{ ns()->option->get( 'ns_invoice_receipt_logo' ) }}" alt="{{ ns()->option->get( 'ns_store_name' ) }}">
             @endif
         </div>
-        <div class="px-2 pt-2 text-center text-sm text-gray-800">
+        <div class="px-2 pt-2 text-center text-sm text-black">
             @if ( ! empty( ns()->option->get( 'ns_store_address' ) ) )
             <div>{{ ns()->option->get( 'ns_store_address' ) }}</div>
             @endif
             @if ( ! empty( ns()->option->get( 'ns_store_city' ) ) )
             <div>{{ ns()->option->get( 'ns_store_city' ) }}</div>
+            @endif
+            @if ( ! empty( ns()->option->get( 'ns_store_phone' ) ) )
+            <div>{{ ns()->option->get( 'ns_store_phone' ) }}</div>
             @endif
             <div>{{ __( 'Order' ) }}: {{ $order->code }}</div>
             <div>{{ __( 'Date' ) }}: {{ ns()->date->getFormatted( $order->created_at ) }}</div>
@@ -112,8 +115,12 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
                             <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $order->products_tax_value ) }}</td>
                         </tr>
                         @endif
-                    @else                     
-                        @if ( $order->tax_value > 0 )
+                    @else
+                        @php
+                            $productTaxAlreadyShown = ( $pos_vat === 'products_vat' || (float) $order->products_tax_value > 0 )
+                                && abs( (float) $order->tax_value - (float) $order->products_tax_value ) < 0.005;
+                        @endphp
+                        @if ( $order->tax_value > 0 && ! $productTaxAlreadyShown )
                         <tr>
                             <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">
                                 <span>{{ $order->tax_group?->name ?? __( 'Unassigned Tax Group' ) }} ({{ $order->tax_type === 'inclusive' ? __( 'Inclusive' ) : '' }})</span>
