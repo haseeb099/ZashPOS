@@ -17,7 +17,7 @@
             </div>
             <div class="p-2">
                 <p class="text-fontcolor-soft">
-                    {{ __( `The current order will be set on hold. You can retrieve this order from the pending order button. Providing a reference to it might help you to identify the order more quickly.` )}}
+                    {{ __( 'The current order will be set on hold. Retrieve it from Orders, or from the pending orders button on the POS header. A reference makes the order easier to find.' )}}
                 </p>
             </div>
         </div>

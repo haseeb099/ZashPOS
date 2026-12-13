@@ -367,6 +367,34 @@ class OrderCrud extends CrudService
             default => ''
         };
 
+        $paymentStatus = $entry->__raw->payment_status ?? null;
+        $orderCode = $entry->__raw->code ?? $entry->code;
+        $canPayInPos = in_array( $paymentStatus, [
+            Order::PAYMENT_UNPAID,
+            Order::PAYMENT_PARTIALLY,
+            Order::PAYMENT_HOLD,
+            Order::PAYMENT_DUE,
+            Order::PAYMENT_PARTIALLY_DUE,
+        ], true );
+
+        $entry->code = [
+            'type' => 'link',
+            'label' => $orderCode,
+            'href' => $canPayInPos
+                ? ns()->url( '/dashboard/pos?order=' . $entry->id )
+                : ns()->url( '/dashboard/orders/receipt/' . $entry->id ),
+            'target' => '_self',
+        ];
+
+        if ( $canPayInPos ) {
+            $entry->action(
+                identifier: 'pay-in-pos',
+                label: '<i class="mr-2 las la-cash-register"></i> ' . __( 'Pay' ),
+                type: 'GOTO',
+                url: ns()->url( '/dashboard/pos?order=' . $entry->id ),
+            );
+        }
+
         $entry->action(
             identifier: 'ns.order-options',
             label: '<i class="mr-2 las la-cogs"></i> ' . __( 'Options' ),

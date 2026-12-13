@@ -121,7 +121,11 @@ export default {
                         ( holdQuantity )
                     )
                 ) {
-                    return nsSnackBar.error( __( 'Unable to add the product, there is not enough stock. Remaining %s' ).replace( '%s', ( data.$quantities().quantity - holdQuantity ) ) );
+                    const remaining = data.$quantities().quantity - holdQuantity;
+                    nsSnackBar.error( __( 'Unable to add the product, there is not enough stock. Remaining %s' ).replace( '%s', remaining ) );
+                    this.popup.params.reject( false );
+                    this.popup.close();
+                    return;
                 }
             }
 

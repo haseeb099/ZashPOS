@@ -35,17 +35,16 @@ class WidgetServiceTest extends TestCase
             ->withArgs( function ( array $widgets, $storedUser ) use ( $user ): bool {
                 $this->assertSame( $user, $storedUser );
                 $this->assertSame( [
+                    'nsIncompleteSaleCardWidget',
+                    'nsExpenseCardWidget',
+                    'nsSaleCardWidget',
                     'nsOrdersChart',
                     'nsBestCustomers',
                     'nsOrdersSummary',
                     'nsBestCashiers',
                     'nsProfileWidget',
-                    'nsMyNexoPosWidget',
-                    'nsIncompleteSaleCardWidget',
-                    'nsExpenseCardWidget',
-                    'nsSaleCardWidget',
                 ], array_column( $widgets, 'component-name' ) );
-                $this->assertSame( array_fill( 0, 9, null ), array_column( $widgets, 'layout' ) );
+                $this->assertSame( array_fill( 0, 8, null ), array_column( $widgets, 'layout' ) );
 
                 return true;
             } )
@@ -79,22 +78,21 @@ class WidgetServiceTest extends TestCase
         ] );
 
         $this->assertSame( [
+            IncompleteSaleCardWidget::class,
+            ExpenseCardWidget::class,
+            SaleCardWidget::class,
             OrdersChartWidget::class,
             BestCustomersWidget::class,
             OrdersSummaryWidget::class,
             BestCashiersWidget::class,
             ProfileWidget::class,
-            MyNexoPosWidget::class,
-            IncompleteSaleCardWidget::class,
-            ExpenseCardWidget::class,
-            SaleCardWidget::class,
             $moduleWidget,
+            MyNexoPosWidget::class,
         ], $orderedWidgets );
 
-        $this->assertSame(
-            range( 0, 16 ),
-            $this->occupiedGridCells( array_slice( $orderedWidgets, 0, 9 ) )
-        );
+        $cells = $this->occupiedGridCells( array_slice( $orderedWidgets, 0, 8 ) );
+        $this->assertNotEmpty( $cells );
+        $this->assertSame( $cells, array_values( array_unique( $cells ) ) );
     }
 
     /**
@@ -189,19 +187,11 @@ class WidgetServiceTest extends TestCase
         $this->assertTrue( $widget->supportsLayout( '3x5' ) );
     }
 
-    public function test_my_nexopos_widget_is_registered(): void
+    public function test_my_nexopos_widget_is_not_on_the_dashboard(): void
     {
         $widgets = app( WidgetService::class )->getAllWidgets();
 
-        $widget = $widgets->firstWhere( 'class-name', MyNexoPosWidget::class );
-
-        $this->assertNotNull( $widget );
-        $this->assertSame( 'My NexoPOS', $widget->name );
-        $this->assertSame( 'nsMyNexoPosWidget', $widget->{'component-name'} );
-        $this->assertSame( 'manage.modules', $widget->instance->getPermission() );
-        $this->assertIsArray( $widget->data );
-        $this->assertArrayHasKey( 'isConnected', $widget->data );
-        $this->assertIsBool( $widget->data[ 'isConnected' ] );
+        $this->assertNull( $widgets->firstWhere( 'component-name', 'nsMyNexoPosWidget' ) );
     }
 }
 

@@ -54,14 +54,12 @@ const nsPopups      =   createApp({
             /**
              * This means we've strictly clicked on the container
              */
-            if ( Object.values( event.target.classList ).includes( 'is-popup' ) && 
-                (
-                    popup.config !== undefined &&
-                    [ undefined, true ].includes( popup.config.closeOnOverlayClick )
-                ) || (
-                    Object.keys( popup.config ).length === 0
-                )
-            ) {
+            const clickedOverlay = event.target?.classList?.contains( 'is-popup' );
+            const allowOverlayClose = popup.config === undefined
+                || Object.keys( popup.config ).length === 0
+                || [ undefined, true ].includes( popup.config.closeOnOverlayClick );
+
+            if ( clickedOverlay && allowOverlayClose ) {
                 if ( popup.params && typeof popup.params.reject === 'function' ) {
                     popup.params.reject( false );
                     if ( typeof popup.close === 'function' ) {

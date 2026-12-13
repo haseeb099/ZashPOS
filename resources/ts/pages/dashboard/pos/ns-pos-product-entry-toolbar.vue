@@ -34,7 +34,8 @@
 			</button>
 		</div>
 		<input ref="search" v-model="barcode" type="text" :aria-label="__('Barcode')"
-			class="min-w-0 flex-auto bg-input-background text-fontcolor outline-hidden px-2" />
+			class="min-w-0 flex-auto bg-input-background text-fontcolor outline-hidden px-2"
+			@keydown.enter.prevent="submitSearch(barcode)" />
 		<div class="ns-button">
 			<button v-if="showPinnedProducts" type="button" @click="openPinnedProducts()"
 				class="shrink-0 border-l px-3 h-10 font-semibold">
@@ -169,11 +170,16 @@ export default {
 			return product;
 		},
 		submitSearch(value) {
-			if (!value.length) return;
+			const barcode = String(value || '').trim();
+
+			if (!barcode.length) {
+				return;
+			}
+
 			const url = nsHooks.applyFilters(
 				'ns-pos-submit-search-url',
-				`/api/pos/catalog/products/barcode/${value}`,
-				value
+				`/api/pos/catalog/products/barcode/${encodeURIComponent(barcode)}`,
+				barcode
 			);
 			nsHttpClient.get(url).subscribe({
 				next: async (result) => {
@@ -186,7 +192,8 @@ export default {
 				},
 				error: (error) => {
 					this.barcode = '';
-					nsSnackBar.error(error.message);
+					const message = error?.message || __('No product matches barcode {barcode}.').replace('{barcode}', barcode);
+					nsSnackBar.error(message);
 				}
 			});
 		},

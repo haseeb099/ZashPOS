@@ -55,6 +55,8 @@ export default {
                     Popup.show( nsPosCashRegistersActionPopupVue, { resolve, reject, title, identifier, register, action, register_id })
                 });
 
+                register.status = response?.data?.register?.status || 'opened';
+                register.status_label = __( 'Opened' );
                 this.popupResolver( response );                
             } catch( exception ) {
                 this.popup.reject( exception );
@@ -96,6 +98,8 @@ export default {
                     return 'elevation-surface cursor-not-allowed';
                 case 'available':
                     return 'elevation-surface success';
+                case 'opened':
+                    return 'elevation-surface success cursor-not-allowed';
             }
             return 'elevation-surface hoverable cursor-pointer';
         }

@@ -56,7 +56,8 @@ export class ProductQuantityPromise {
                             ( holdQuantity )
                         )
                     ) {
-                        return nsSnackBar.error( __( 'Unable to add the product, there is not enough stock. Remaining %s' ).replace( '%s', ( data.$quantities().quantity - holdQuantity ).toString() ) );
+                        nsSnackBar.error( __( 'Unable to add the product, there is not enough stock. Remaining %s' ).replace( '%s', ( data.$quantities().quantity - holdQuantity ).toString() ) );
+                        return reject( false );
                     }
                 }
 

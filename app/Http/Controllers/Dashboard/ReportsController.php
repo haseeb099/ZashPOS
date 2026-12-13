@@ -51,8 +51,8 @@ class ReportsController extends DashboardController
     public function stockReport()
     {
         return View::make( 'pages.dashboard.reports.low-stock-report', [
-            'title' => __( 'Stock Report' ),
-            'description' => __( 'Provides an overview of the products stock.' ),
+            'title' => __( 'Low Stock Report' ),
+            'description' => __( 'Products at or below their stock alert, including items that are out of stock.' ),
         ] );
     }
 

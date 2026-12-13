@@ -17,8 +17,8 @@ areas, tables, kitchens, kitchen_categories, order_items, modifier_groups, modif
 - Kitchens CRUD: `/dashboard/zash-dine/kitchens` (`zash.dine.manage`; assign product categories; one kitchen per category)
 - Modifier groups CRUD: `/dashboard/zash-dine/modifier-groups` (`zash.dine.manage`; single/multiple, min/max, allow quantity)
 - Modifiers CRUD: `/dashboard/zash-dine/modifiers` (`zash.dine.manage`; price, optional ingredient product, enabled/disabled)
-- Floor view: `/dashboard/zash-dine/floor` (`zash.dine.waiter` **or** `zash.dine.manage`; live updates on private `zash-dine.floor` when Reverb/Echo is available; polls `/api/zash-dine/floor` every 5 seconds as fallback; waiters can cancel a meal / add a note; ready-meal snackbars for `Order.author_id`)
-- Kitchen screen: `/dashboard/zash-dine/kitchen` (`zash.dine.chef` **or** `zash.dine.manage`; live updates on private `zash-dine.kitchen` when Reverb/Echo is available; polls `/api/zash-dine/kitchen/tickets` every 5 seconds as fallback; preparing/ready/rejected actions)
+- Floor view: `/dashboard/zash-dine/floor` (`zash.dine.waiter` **or** `zash.dine.manage`; live updates on private `zash-dine.floor` when Reverb/Echo is available; polls `/api/zash-dine/floor` every 5 seconds as fallback; waiters can start an order on an available table, pay an occupied table in POS, mark a ready meal served, cancel a meal, or add a note; ready-meal snackbars for `Order.author_id`)
+- Kitchen screen: `/dashboard/zash-dine/kitchen` (`zash.dine.chef` **or** `zash.dine.manage`; live updates on private `zash-dine.kitchen` when Reverb/Echo is available; polls `/api/zash-dine/kitchen/tickets` every 5 seconds as fallback; preparing/ready/served/rejected actions)
 - Settings: existing ZashDine settings page
 
 ## POS dine-in
@@ -52,7 +52,7 @@ Pricing (D-017): `unit_price = catalog base + Σ(modifier.price × modifier line
 ## Kitchen APIs (Phase 3a)
 - `GET /api/zash-dine/kitchen/tickets?kitchen_id=` — chef/manage; optional filter `all` / kitchen id / `unassigned`
 - `POST /api/zash-dine/order-items/{id}/kitchen-status` body `{ "status": "preparing"|"ready"|"rejected" }` — transitions under `lockForUpdate` inside a transaction. Rejection does **not** remove charges or return stock.
-- Status machine: `pending → preparing → ready`, or `pending|preparing → rejected`. Ready/rejected are terminal for kitchen actions.
+- Status machine: `pending → preparing → ready → served`, or `pending|preparing → rejected`. Served drops the ticket off the kitchen screen. Waiters can mark a ready meal served from the floor; chefs can do it from the kitchen screen.
 - Polling remains the authoritative fallback; Phase 3b adds Reverb private-channel push after successful commit
 
 ## Realtime (Phase 3b)

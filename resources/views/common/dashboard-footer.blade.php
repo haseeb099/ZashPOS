@@ -26,7 +26,7 @@ $json               =   [
 ns.currency         =   <?php echo json_encode( $json );?>;
 ns.authentication   =   <?php echo json_encode( $authentication );?>;
 ns.base_url         =   '{{ url( "/" ) }}';
-ns.current_route    =   '{{ request()->route()->getName() }}';
+ns.current_route    =   {!! json_encode( request()->route()?->getName() ?? '' ) !!};
 </script>
 @if( env( 'BROADCAST_DRIVER' ) === 'reverb' )
 <script>

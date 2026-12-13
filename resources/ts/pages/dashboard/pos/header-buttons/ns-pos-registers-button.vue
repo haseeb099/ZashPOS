@@ -45,16 +45,24 @@ export default {
             }
         },
         registerInitialQueue() {
+            if ( POS.registerQueueRegistered ) {
+                return;
+            }
+
+            POS.registerQueueRegistered = true;
+
             POS.initialQueue.push( () => new Promise( async ( resolve, reject ) => {
                 try {
                     const response  =   await new Promise( ( resolve, reject ) => {
-                        if ( this.settings.register === undefined ) {
+                        const register = POS.get( 'register' );
+
+                        if ( register === undefined ) {
                             return Popup.show( nsPosCashRegistersPopupVue, { resolve, reject }, {
                                 closeOnOverlayClick: false
                             });
                         }
 
-                        resolve({ data: { register: this.settings.register } });
+                        resolve({ data: { register } });
                     });
 
                     /**

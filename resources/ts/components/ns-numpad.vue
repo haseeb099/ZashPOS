@@ -1,5 +1,5 @@
 <template>
-    <div id="numpad" class="grid grid-flow-row divide-x-1 divide-y-1 border-t border-l border-numpad-edge grid-cols-3 grid-rows-3">
+    <div id="numpad" class="grid grid-flow-row divide-x-1 divide-y-1 border-t border-l border-numpad-edge grid-cols-3">
         <div 
             @click="inputValue( key )"
             :key="index"
@@ -15,6 +15,7 @@
 </template>
 <script lang="ts">
 import { __ } from '~/libraries/lang';
+import { applyDecimalKey, decimalKeypadNumber } from '~/libraries/decimal-keypad';
 
 declare const ns, nsHotPress, nsState;
 
@@ -49,8 +50,8 @@ export default {
         }
     },
     mounted() {
-        if( this.floating && this.value > 0 ) {
-            this.screenValue    =   parseFloat( this.value * this.number );
+        if ( this.floating ) {
+            this.screenValue = this.value === undefined || this.value === null || this.value === '' ? '0' : String( this.value );
         } else {
             this.screenValue    =   this.value || 0;
         }
@@ -61,10 +62,13 @@ export default {
         const numbers   =   ( new Array(10) ).fill('').map( ( v,i ) => i );
 
         // will trigger if any state changes occurs on nsState
-        this.popupSubscription  =   nsState.subscribe( state => {
+        if ( this.floating ) {
+            this.keys.splice( 9, 0, { identifier: 'dot', value: '.' } );
+        }
+
+        this.popupSubscription  =   nsState.subscribe( () => {
             setTimeout( () => {
-                console.log( this );
-                const isInPopup     =   this.$el.closest('.is-popup');
+                const isInPopup     =   this.$el ? this.$el.closest('.is-popup') : null;
                 this.numpadKeyboardWorking = ( isInPopup && isInPopup.getAttribute('focused') === 'true' );
             }, 100 );
         });
@@ -80,6 +84,15 @@ export default {
             .whenPressed( numbers, ( event, value ) => {
                 if ( this.numpadKeyboardWorking ) {
                     this.inputValue({ value });
+                }
+            })
+
+        nsHotPress
+            .create( 'numpad-dot' )
+            .whenVisible([ '.is-popup' ])
+            .whenPressed( '.', () => {
+                if ( this.numpadKeyboardWorking && this.floating ) {
+                    this.inputValue({ identifier: 'dot', value: '.' });
                 }
             })
 
@@ -123,7 +136,7 @@ export default {
         value() {
             if ( this.value.toString().length > 0 ) {
                 if ( this.floating ) {
-                    this.screenValue    =   Math.round( this.value * this.number ).toString();
+                    this.screenValue    =   String( this.value );
                 } else {
                     this.screenValue    =   this.value;
                 }
@@ -133,6 +146,7 @@ export default {
         }
     },
     beforeDestroy() {
+        nsHotPress.destroy( 'numpad-dot' );
         nsHotPress.destroy( 'numpad-backspace' );
         nsHotPress.destroy( 'numpad-increase' );
         nsHotPress.destroy( 'numpad-reduce' );
@@ -140,6 +154,14 @@ export default {
     },
     methods: {
         increaseBy( key ) {
+            if ( this.floating ) {
+                const next = ( decimalKeypadNumber( String( this.screenValue ) ) + ( parseFloat( key.value ) || 0 ) );
+                this.screenValue = String( next );
+                this.allSelected = false;
+                this.$emit( 'changed', next );
+                return;
+            }
+
             let number    =   parseInt( 
                 1 + ( new Array( this.cursor ) )
                 .fill('')
@@ -152,6 +174,21 @@ export default {
         },
 
         inputValue( key ) {
+            if ( this.floating ) {
+                const result = applyDecimalKey( String( this.screenValue ?? '0' ), key, this.allSelected );
+                this.screenValue = result.value;
+                this.allSelected = result.allSelected;
+                const emitted = decimalKeypadNumber( result.value );
+
+                if ( result.submit ) {
+                    this.$emit( 'next', emitted );
+                    return;
+                }
+
+                this.$emit( 'changed', emitted );
+                return;
+            }
+
             // count a screenValue numbers if it's a string, if it's not, let's convert it to string first
             if ( typeof this.screenValue !== 'string' ) {
                 this.screenValue    =   this.screenValue.toString();

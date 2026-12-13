@@ -4,6 +4,19 @@ Tracks ZashPOS changes only, in Keep a Changelog style. Upstream NexoPOS notes s
 
 ## [Unreleased]
 
+### Fixed
+- POS no longer stays blocked after an order is placed or held: checkout and hold popups always close, and the receipt opens in a visible window when printing is enabled (H-9, M-3, L-6).
+- POS barcode entry submits on Enter and says when nothing matches. Product search no longer crashes when a result has no category, which had left the screen dimmed (M-6).
+- POS amount keypads use decimal entry (5 is 5, not 0.05). The discount dialog highlights the mode that is actually active (M-2).
+- Hold explains that orders are retrieved from Orders. An out-of-stock quantity is dismissed instead of leaving the dialog open. The register list shows Opened after a register is opened (L-6, H-9).
+- ZashDine dine-in can start from the floor, send to the kitchen from the POS, mark a meal served, and pay the table order in the POS. Paying still frees the table (M-4, M-15).
+- The low-stock report lists alerted and out-of-stock items. Stock adjustments default to Add, the success message is grammatical, and a blank history title is Untitled (M-10, M-11).
+- New products open with a selling unit and price, an empty unit barcode, and an Add selling unit action. The product list shows price and stock. Unit list columns use labels (M-12, L-1).
+- Customer group is marked required and preselected. Saving a category edit returns to the list (L-2, L-3).
+- Order codes open the receipt or the POS, and unpaid orders have a Pay action (M-15).
+- Dashboard ads, the My NexoPOS widget, and my.nexopos.com logo links are removed. Widget size is an icon. Guide requests send a string route. Login returns to the dashboard unless the user was opening a dashboard page. Cashiers no longer see the Users menu (M-9, M-13, L-4, L-5, L-9).
+- Root Playwright tax setup uses the Vue dropdowns and the POS settings link (not the ZashDine Settings link).
+
 ### Added
 - ZashPOS card payments (Phase 6): base-plan standalone PDQ payment type `card-standalone-pdq` with POS terminal-approval confirm, optional payment `reference`, and receipt display; optional **ZashPay** module for integrated PDQ (`card-integrated-pdq`) gated by `zash_pay_integrated_enabled` (default off), durable terminal attempts, simulator connector (approve/decline/cancel/timeout/late-success/duplicate; blocked on `production`), public payloads always reject caller-supplied integrated identifiers, settle only via trusted in-process path after an approved locked attempt with atomic `order_payment_id` link, order row lock+reload before ordinary add-payment and checkout/update payment checks, unresolved-attempt guard on checkout/add-payment, idempotency bound to order/register/terminal/provider, and refunds disabled until accounting is ready (`zash.pay.refund` reserved). Provider shortlist in [CARD-TERMINALS.md](docs/zashpos/CARD-TERMINALS.md) (D-022).
 - ZashPOS Phase 5 remote-staging preparation: remote access runbook ([REMOTE-STAGING.md](docs/zashpos/REMOTE-STAGING.md)), nginx/Supervisor example configs under `deploy/`, hardened MySQL/MariaDB dump→isolated-restore proof (`scripts/proof-mysql-backup-restore.sh`: safe identifiers, refuse existing target schemas, canonical non-overlapping storage paths, exclusive owned storage markers, separate storage tar + manifest hashes, verified fixture cleanup) plus input-safety regressions, APP_KEY recovery documented separately, and next-work client subscription billing/expiry spec ([CLIENT-SUBSCRIPTION-BILLING.md](docs/zashpos/CLIENT-SUBSCRIPTION-BILLING.md), D-021) — no ZashMarket, no guessed commercial rules. Real remote MySQL restore remains pending without host access.

@@ -94,11 +94,11 @@ if ( Auth::check() ) {
                 </div>
                 <div class="p-2 text-xs flex justify-end text-gray-500">
                     @if( $latestVersion = ns()->option->get( 'ns_latest_version' ) )
-                    <a href="https://my.nexopos.com/redirect/latest" target="_blank" class="hover:text-blue-400 ml-2 inline-block">
-                        {{ sprintf( __( 'Download ZashPOS %s' ), $latestVersion ) }}
-                    </a>
+                    <span class="ml-2 inline-block">
+                        {{ sprintf( __( 'ZashPOS %s is available' ), $latestVersion ) }}
+                    </span>
                     @else
-                    {!! Hook::filter( 'ns-footer-signature', sprintf( __( 'You\'re using <a tager="_blank" href="%s" class="hover:text-blue-400 mx-1 inline-block">ZashPOS %s</a> · Based on NexoPOS' ), 'https://my.nexopos.com/en', config( 'nexopos.version' ) ) ) !!}
+                    {!! Hook::filter( 'ns-footer-signature', sprintf( __( 'You\'re using ZashPOS %s' ), config( 'nexopos.version' ) ) ) !!}
                     @endif
                 </div>
             </div>

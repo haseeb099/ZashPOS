@@ -113,8 +113,8 @@ export default {
 
                             const defaultUnit = result[0].filter( unitQuantity => unitQuantity.unit.base_unit );
 
-                            const action = this.actions.filter( action => action.value === 'set' );
-                            let defaultAction = action.length === 1 ? action[0] : { value: 'set' };
+                            const action = this.actions.filter( action => action.value === 'added' );
+                            let defaultAction = action.length === 1 ? action[0] : { value: 'added' };
 
                             suggestion.selected                         =   false;
                             suggestion.quantities                       =   result[0];

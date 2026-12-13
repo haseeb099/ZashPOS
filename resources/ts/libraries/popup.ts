@@ -116,40 +116,39 @@ export class Popup {
     }
 
     close( popup, callback = null ) {
-        /**
-         * For some reason we need to fetch the 
-         * primary selector once again.
-         */
-        this.parentWrapper.style.filter   =   'blur(0px)';
-        const body  =   document.querySelector( 'body' ).querySelectorAll( 'div' )[0];
+        const state = nsState.state.getValue() || {};
+        const current = Array.isArray( state.popups ) ? state.popups : [];
+        const popups = current.filter( ( item ) => item && item.hash !== popup.hash );
 
-        if ( document.querySelectorAll( '.is-popup' ).length <= 1 ) {
-            body.style.filter   =   'blur(0px)';
+        nsState.setState({ popups });
+        this.releasePageFilters( popups.length === 0 );
+
+        const container = popup?.hash ? document.querySelector( `#${popup.hash}` ) : null;
+
+        if ( container ) {
+            container.classList.remove( 'is-popup' );
         }
 
-        const selector          =   `#${popup.hash} .popup-body`;
-        const popupBody          =   document.querySelector( selector );
-        popupBody.classList.remove( 'zoom-out-entrance' );
-        popupBody.classList.add( 'zoom-in-exit' );
+        nsHotPress.destroy( `popup-esc-${popup.hash}` );
 
-        const container          =   document.querySelector( `#${popup.hash}` );
-        container.classList.remove( 'is-popup' );
+        if ( typeof callback === 'function' ) {
+            callback( popup );
+        }
+    }
 
-        setTimeout( () => {
-            const { popups }    =   nsState.state.getValue();
-            const index         =   popups.indexOf( popup );
-            popups.splice( index, 1 );
-            nsState.setState({ popups });
+    /**
+     * A failed close used to leave the grayscale blur and a full-screen
+     * overlay in place, which made the POS ignore every click until reload.
+     */
+    releasePageFilters( clearRoot ) {
+        if ( ! clearRoot ) {
+            return;
+        }
 
-            /**
-             * this will destroy the listener to avoid
-             * the event bound to still trigger the callback.
-             */
-            nsHotPress.destroy( `popup-esc-${popup.hash}` );
+        const root = document.body?.querySelector( 'div' );
 
-            if ( callback !== null ) {
-                return callback( popup );
-            }
-        }, 250 ); // because the remove animation last 250ms
+        if ( root instanceof HTMLElement ) {
+            root.style.filter = '';
+        }
     }
 }

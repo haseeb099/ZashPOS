@@ -1002,32 +1002,33 @@ class ReportService
      */
     public function getLowStockProducts( array $categories, array $units )
     {
-        return ProductUnitQuantity::query()
-            ->where( 'stock_alert_enabled', 1 )
-            ->whereRaw( 'low_quantity > quantity' )
-            ->with( [
-                'product',
-                'unit' => function ( $query ) use ( $units ) {
-                    if ( ! empty( $units ) ) {
-                        $query->whereIn( 'id', $units );
-                    }
-                },
-            ] )
-            ->whereHas( 'unit', function ( $query ) use ( $units ) {
-                if ( ! empty( $units ) ) {
-                    $query->whereIn( 'id', $units );
-                } else {
-                    return false;
-                }
+        $query = ProductUnitQuantity::query()
+            ->where( function ( $stock ) {
+                $stock->where( function ( $alerted ) {
+                    $alerted->where( 'stock_alert_enabled', 1 )
+                        ->whereColumn( 'quantity', '<=', 'low_quantity' );
+                } )->orWhere( 'quantity', '<=', 0 );
             } )
-            ->whereHas( 'product', function ( $query ) use ( $categories ) {
-                if ( ! empty( $categories ) ) {
-                    $query->whereIn( 'category_id', $categories );
-                }
+            ->whereHas( 'product', function ( $product ) use ( $categories ) {
+                $product->where( 'stock_management', 'enabled' );
 
-                return false;
+                if ( $categories !== [] ) {
+                    $product->whereIn( 'category_id', $categories );
+                }
             } )
-            ->get();
+            ->with( [ 'product', 'unit' ] );
+
+        if ( $units !== [] ) {
+            $query->whereIn( 'unit_id', $units );
+        }
+
+        return $query->get()->map( function ( ProductUnitQuantity $unitQuantity ) {
+            $unitQuantity->stock_flag = (float) $unitQuantity->quantity <= 0
+                ? __( 'Out of stock' )
+                : __( 'Low stock' );
+
+            return $unitQuantity;
+        } );
     }
 
     public function recomputeTransactions( Carbon $fromDate, Carbon $toDate ): void

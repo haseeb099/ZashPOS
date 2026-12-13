@@ -16,13 +16,15 @@ class Authenticate extends Middleware
     protected function redirectTo( $request )
     {
         if ( ! $request->expectsJson() ) {
-            $data = [
-                'redirect' => $request->fullUrl(),
-            ];
+            $path = '/' . ltrim( $request->path(), '/' );
+            $isDocument = str_contains( (string) $request->header( 'Accept' ), 'text/html' );
+            $isDashboardPage = $path === '/dashboard' || str_starts_with( $path, '/dashboard/' );
 
-            $request->session()->put( 'redirect', $request->fullUrl() );
+            if ( $isDocument && $isDashboardPage ) {
+                $request->session()->put( 'redirect', $request->fullUrl() );
+            }
 
-            return ns()->route( 'ns.login', $data );
+            return ns()->route( 'ns.login' );
         }
     }
 }

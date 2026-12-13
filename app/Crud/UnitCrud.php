@@ -12,6 +12,7 @@ use App\Services\CrudEntry;
 use App\Services\CrudService;
 use App\Services\Helper;
 use App\Services\UsersService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use TorMorten\Eventy\Facades\Events as Hook;
@@ -117,8 +118,8 @@ class UnitCrud extends CrudService
 
     /**
      * Check whether a feature is enabled
+     *
      * @param string $feature The feature to check
-     * @return bool
      **/
     public function isEnabled( $feature ): bool
     {
@@ -128,8 +129,7 @@ class UnitCrud extends CrudService
     /**
      * Hook to modify the query for the unit list
      *
-     * @param  \Illuminate\Database\Eloquent\Builder $query
-     * @return void
+     * @param Builder $query
      */
     public function hook( $query ): void
     {
@@ -146,7 +146,7 @@ class UnitCrud extends CrudService
      * Fields for the unit form
      *
      * @param  Unit|null $entry
-     * @return array of fields
+     * @return array     of fields
      */
     public function getForm( $entry = null )
     {
@@ -216,7 +216,7 @@ class UnitCrud extends CrudService
     /**
      * Filter POST input fields
      *
-     * @param array $inputs fields
+     * @param  array $inputs fields
      * @return array $inputs
      */
     public function filterPostInputs( $inputs )
@@ -231,8 +231,7 @@ class UnitCrud extends CrudService
     /**
      * Filter PUT input fields
      *
-     * @param array $inputs fields
-     * @param Unit $entry
+     * @param  array $inputs fields
      * @return array $inputs
      */
     public function filterPutInputs( $inputs, Unit $entry )
@@ -283,8 +282,7 @@ class UnitCrud extends CrudService
     /**
      * Before updating a record
      *
-     * @param Request $request
-     * @param Unit $entry
+     * @param  Request $request
      * @return void
      */
     public function beforePut( $request, Unit $entry )
@@ -295,8 +293,7 @@ class UnitCrud extends CrudService
     /**
      * After updating a record
      *
-     * @param Request $request
-     * @param Unit $entry
+     * @param  Request $request
      * @return void
      */
     public function afterPut( $request, Unit $entry )
@@ -307,9 +304,9 @@ class UnitCrud extends CrudService
     /**
      * Before Delete
      *
-     * @param string $namespace
-     * @param int $id
-     * @param Unit $model
+     * @param  string $namespace
+     * @param  int    $id
+     * @param  Unit   $model
      * @return void
      */
     public function beforeDelete( $namespace, $id, $model )
@@ -323,25 +320,22 @@ class UnitCrud extends CrudService
     public function getColumns(): array
     {
         return CrudTable::columns(
-            CrudTable::column( 
-                identifier: 'name', 
+            CrudTable::column(
+                identifier: 'name',
                 label: __( 'Name' ),
                 sort: false
             ),
-            CrudTable::column( 'value', __( 'Value' ) ),
-            CrudTable::column( 'base_unit', __( 'Base Unit' ) ),
-            CrudTable::column( 'assigned_products', __( 'Assigned Products' ) ),
-            CrudTable::column( 'group_name', __( 'Group' ) ),
-            CrudTable::column( 'user_username', __( 'Author' ) ),
-            CrudTable::column( 'created_at', __( 'Created At' ) )
+            CrudTable::column( label: __( 'Value' ), identifier: 'value' ),
+            CrudTable::column( label: __( 'Base Unit' ), identifier: 'base_unit' ),
+            CrudTable::column( label: __( 'Assigned Products' ), identifier: 'assigned_products' ),
+            CrudTable::column( label: __( 'Group' ), identifier: 'group_name' ),
+            CrudTable::column( label: __( 'Author' ), identifier: 'user_username' ),
+            CrudTable::column( label: __( 'Created At' ), identifier: 'created_at' )
         );
     }
 
     /**
      * Define actions
-     *
-     * @param CrudEntry $entry
-     * @return CrudEntry
      */
     public function setActions( CrudEntry $entry ): CrudEntry
     {
@@ -371,7 +365,6 @@ class UnitCrud extends CrudService
     /**
      * Bulk Delete Action
      *
-     * @param Request $request
      * @return false|array
      */
     public function bulkAction( Request $request )

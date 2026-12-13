@@ -73,12 +73,18 @@ export default {
                     const popup     =   Popup.show( nsPosLoadingPopupVue );
                     
                     POS.submitOrder().then( result => {
-                        popup.close();
-                        // @todo add a print snipped here
+                        try {
+                            popup.close();
+                        } catch ( exception ) {
+                            // Closing must not depend on the popup node still being in the document.
+                        }
                         nsSnackBar.success( result.message );
                     }, ( error ) => {
-                        popup.close();
-                        // @todo add a print snipped here
+                        try {
+                            popup.close();
+                        } catch ( exception ) {
+                            // Same as the success path.
+                        }
                         nsSnackBar.error( error.message );
                     });
                 }).catch( exception => {

@@ -124,7 +124,7 @@
                                                         <span class="rounded-full border-2 ns-inset-button info h-8 w-8 flex items-center justify-center">
                                                             <i class="las la-plus-circle"></i>
                                                         </span>
-                                                        <span>{{ __( 'New Group' ) }}</span>
+                                                        <span>{{ __( 'Add selling unit' ) }}</span>
                                                     </div>
                                                 </div>
                                                 <ns-tabs @close="handleClosingTab( $event, field.groups )" v-if="field.groups.length > 0" @changeTab="variation.activeUnitTab = $event" :active="variation.activeUnitTab || 'tab-0'">
@@ -428,6 +428,16 @@ export default {
          * When the user click on "New Group",
          * this check if there is not enough options as there is groups
          */
+        ensureDefaultSellingUnit( unitSection ) {
+            const field = unitSection.fields.find( ( item ) => item.type === 'group' && item.name === 'selling_group' );
+
+            if ( ! field || ( field.groups && field.groups.length > 0 ) ) {
+                return;
+            }
+
+            this.addUnitGroup( field, unitSection );
+        },
+
         addUnitGroup( field, tabs ) {
             if ( field.options.length === 0 ) {
                 return nsSnackBar.error( __( 'Please select at least one unit group before you proceed.' ) );
@@ -507,6 +517,7 @@ export default {
                         });
 
                         this.unitLoaded = true;
+                        this.ensureDefaultSellingUnit( unit_section );
                         resolve( true );
                     },
                     error: error => {

@@ -14,9 +14,7 @@ use App\Events\RenderLoginFooterEvent;
             <div id="sign-in-box" class="w-full md:w-3/5 lg:w-2/5 xl:w-84">
                 <div class="flex justify-center items-center py-6">
                     @if ( ! ns()->option->get( 'ns_store_square_logo', false ) )
-                    <a href="https://my.nexopos.com" target="_blank">
-                        <img class="w-32" src="{{ asset( 'svg/zashpos-variant-1.svg' ) }}" alt="ZashPOS">
-                    </a>
+                    <img class="w-32" src="{{ asset( 'svg/zashpos-variant-1.svg' ) }}" alt="ZashPOS">
                     @else
                     <img src="{{ ns()->option->get( 'ns_store_square_logo' ) }}" alt="ZashPOS">
                     @endif

@@ -6,7 +6,7 @@
         <td v-if="prependOptions && showOptions" class="font-sans p-1">
             <div class=""> <!-- flex items-center justify-center -->
                 <button @click="toggleMenu( $event )" :class="row.$toggled ? 'active': ''" class="ns-inset-button outline-hidden rounded-full w-24 text-xs m-1 p-1 border"><i class="las la-ellipsis-h"></i> {{ __( 'Options' ) }}</button>
-                <div @click="toggleMenu( $event )" v-if="row.$toggled" class="absolute w-full h-full z-10 top-0 left-0"></div>
+                <div @click="toggleMenu( $event )" v-if="row.$toggled" class="fixed inset-0 z-40"></div>
                 <div class="dropdown-holder">
                     <!-- @todo: Move to decoupled component -->
                     <div v-if="row.$toggled" class="zoom-in-entrance anim-duration-300 ns-menu-wrapper hidden z-50 origin-top-left mt-2">
@@ -28,7 +28,7 @@
         </td>
         <td :key="identifier" v-for="(column, identifier) of columns" class="font-sans p-1">
             <template v-if="row[ identifier ] && row[ identifier ].type && row[ identifier ].type === 'link'">
-                <a target="_blank" :href="row[ identifier ].href" v-html="sanitizeHTML( row[ identifier ].label )"></a>
+                <a class="relative z-30 text-primary underline" :target="row[ identifier ].target || '_self'" :href="row[ identifier ].href" v-html="sanitizeHTML( row[ identifier ].label )"></a>
             </template>
             <template v-if="typeof row[ identifier ] === 'string' || typeof row[ identifier ] === 'number'">
                 <template v-if="column.attributes && column.attributes.length > 0">
@@ -50,7 +50,7 @@
         <td v-if="!prependOptions && showOptions" class="font-sans p-1 flex flex-col items-center justify-center">
             <div class=""> <!-- flex items-center justify-center -->
                 <button @click="toggleMenu( $event )" :class="row.$toggled ? 'active': ''" class="ns-inset-button outline-hidden rounded-full w-24 text-sm p-1 border"><i class="las la-ellipsis-h"></i> {{ __( 'Options' ) }}</button>
-                <div @click="toggleMenu( $event )" v-if="row.$toggled" class="absolute w-full h-full z-10 top-0 left-0"></div>
+                <div @click="toggleMenu( $event )" v-if="row.$toggled" class="fixed inset-0 z-40"></div>
                 <div class="dropdown-holder">
                     <div v-if="row.$toggled" class="zoom-in-entrance anim-duration-300 z-50 origin-bottom-right mt-2 -ml-31 w-56 absolute rounded-md shadow-lg ns-menu-wrapper">
                         <div class="rounded-md">

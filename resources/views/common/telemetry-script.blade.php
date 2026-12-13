@@ -5,8 +5,8 @@
                 next: (response) => {
                     console.log('Telemetry sent successfully.');
                 },
-                error: (error) => {
-                    console.error('Failed to send telemetry:', error);
+                error: () => {
+                    // Telemetry is optional. A failed request must not surface as a console error on every page.
                 }
             });
         }

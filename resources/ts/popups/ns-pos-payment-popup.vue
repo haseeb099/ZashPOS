@@ -172,16 +172,7 @@ export default {
                                 });
 
                                 // If the code reach here, the operation was successful. Let's display a message.
-                                nsSnackBar.success( submitPromise.message );
-
-                                // If the order is likely to be printed, we'll trigger the print method.
-                                POS.printOrderReceipt( submitPromise.data.order, 'silent' );
-
-                                // the loading popup is still open, so we'll close it.
-                                loadingPopup.close();
-
-                                // From here we should have finish. There we'll close the popup.
-                                this.popup.close();
+                                this.finishSubmittedOrder( submitPromise, loadingPopup );
                             } catch ( exception ) {
                                 loadingPopup.close();
                                 nsSnackBar.error( exception.message || __( 'An error occurred while saving the order as unpaid.' ) );
@@ -200,6 +191,22 @@ export default {
 
             return payment.identifier;
         },
+        finishSubmittedOrder( result, loadingPopup ) {
+            try {
+                loadingPopup.close();
+            } catch ( exception ) {
+                // The loading shell can already be gone. Keep going so the payment screen cannot stay on top.
+            }
+
+            try {
+                this.popup.close();
+            } catch ( exception ) {
+                // Same as above: a missing node must not leave the checkout overlay in place.
+            }
+
+            nsSnackBar.success( result.message );
+            POS.offerOrderReceipt( result?.data?.order );
+        },
         submitOrder( data = {}) {
             if ( ! this.hasCustomerPaymentRules ) {
                 return nsSnackBar.error( __( 'Customer payment rules are unavailable or invalid. Keep the current customer and reload the order.' ) );
@@ -212,15 +219,7 @@ export default {
                 const order     =   { ...POS.order.getValue(), ...data };
 
                 POS.submitOrder( order ).then( result => {
-                    // close spinner
-                    popup.close();
-
-                    nsSnackBar.success( result.message );
-
-                    POS.printOrderReceipt( result.data.order, 'silent' );
-    
-                    // close payment popup
-                    this.popup.close();
+                    this.finishSubmittedOrder( result, popup );
                 }, ( error ) => {
                     // close loading popup
                     popup.close();

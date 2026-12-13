@@ -20,7 +20,7 @@
                 </div>
                 <div id="change" class="col-span-2 h-16 flex justify-between items-center elevation-surface border text-xl md:text-3xl p-2">
                     <span>{{ __( 'Screen' ) }} : </span>
-                    <span>{{ nsCurrency( backValue / number ) }}</span>
+                    <span>{{ nsCurrency( decimalKeypadNumber( backValue ) ) }}</span>
                 </div>
             </div>
         </div>
@@ -64,6 +64,7 @@ import nsPosConfirmPopupVue from '~/popups/ns-pos-confirm-popup.vue';
 import { __ } from '~/libraries/lang';
 import { nsSnackBar } from '~/bootstrap';
 import { nsCurrency } from '~/filters/currency';
+import { applyDecimalKey, decimalKeypadNumber } from '~/libraries/decimal-keypad';
 
 export default {
     name: 'sample-payment',
@@ -71,12 +72,6 @@ export default {
     data() {
         return {
             backValue: '0',
-            number: parseInt(
-                1 + ( new Array( parseInt( ns.currency.ns_currency_precision ) ) )
-                .fill('')
-                .map( _ => 0 )
-                .join('')
-            ),
             order: null,
             settings: {},
             settingsSubscription: null,
@@ -87,7 +82,7 @@ export default {
                 ...([7,8,9].map( key => ({ identifier: key, value: key }))),
                 ...([4,5,6].map( key => ({ identifier: key, value: key }))),
                 ...([1,2,3].map( key => ({ identifier: key, value: key }))),
-                ...[{ identifier: 'backspace', icon : 'la-backspace' },{ identifier: 0, value: 0 }, { identifier: 'next', icon: 'la-share' }],
+                ...[{ identifier: 'dot', value: '.' },{ identifier: 0, value: 0 },{ identifier: 'backspace', icon : 'la-backspace' }, { identifier: 'next', icon: 'la-share' }],
             ]
         }
     },
@@ -151,6 +146,7 @@ export default {
     methods: {
         __,
         nsCurrency,
+        decimalKeypadNumber,
         toggleDiscount() {
             if ( this.settings.cart_discount !== undefined && this.settings.cart_discount === true ) {
                 Popup.show( nsPosDiscountPopupVue, {
@@ -196,50 +192,34 @@ export default {
             })
         },
         increaseBy( key ) {
-            let number    =   parseInt(
-                1 + ( new Array( this.cursor ) )
-                .fill('')
-                .map( _ => 0 )
-                .join('')
-            );
-
-            this.backValue      =   (( parseFloat( key.value ) * number ) + ( parseFloat( this.backValue ) || 0 ) ).toString();
-            this.allSelected    =   false;
+            const next = decimalKeypadNumber( String( this.backValue ) ) + ( parseFloat( key.value ) || 0 );
+            this.backValue = String( next );
+            this.allSelected = false;
         },
 
         inputValue( key ) {
             if ( key.identifier === 'next' ) {
+                const amount = decimalKeypadNumber( String( this.backValue ) );
+
+                if ( amount <= 0 ) {
+                    return nsSnackBar.error( __( 'Please provide a valid amount.' ) );
+                }
+
                 POS.addPayment({
-                    value: parseFloat( this.backValue / this.number ),
+                    value: amount,
                     identifier: this.identifier,
                     selected: false,
                     label: this.label,
                     readonly: false,
                 });
-                this.backValue     =   '0';
-            } else if ( key.identifier === 'backspace' ) {
-                if ( this.allSelected ) {
-                    this.backValue      =   '0';
-                    this.allSelected    =   false;
-                } else {
-                    this.backValue      =   this.backValue.slice(0, -1);
-                }
-            } else if ( key.value.toString().match( /^\d+$/ ) ) {
-                if ( this.allSelected ) {
-                    this.backValue      =   key.value.toString();
-                    this.allSelected    =   false;
-                } else {
-                    this.backValue      +=  key.value.toString();
-
-                    if ( this.mode === 'percentage' ) {
-                        this.backValue = this.backValue > 100 ? 100 : this.backValue;
-                    }
-                }
+                this.backValue = '0';
+                this.allSelected = true;
+                return;
             }
 
-            if ( ( this.backValue ) === "0" ) {
-                this.backValue      =   '';
-            }
+            const result = applyDecimalKey( String( this.backValue ?? '0' ), key, this.allSelected );
+            this.backValue = result.value;
+            this.allSelected = result.allSelected;
         }
     }
 }

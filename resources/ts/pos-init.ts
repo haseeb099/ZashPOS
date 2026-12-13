@@ -1255,8 +1255,8 @@ export class POS {
                      * a sound if it's enabled
                      */
                     const url     =   this.options.getValue().ns_pos_complete_sale_audio;
-                    
-                    if ( url.length > 0 ) {
+
+                    if ( typeof url === 'string' && url.length > 0 ) {
                         ( new Audio( url ) ).play();
                     }
                 },
@@ -1446,6 +1446,50 @@ export class POS {
         this.recomputeProducts(products);
         this.products.next(products);
         nsHooks.doAction( 'ns-after-cart-changed' );
+    }
+
+    shouldPrintOrder( order ) {
+        const options = this.options.getValue();
+
+        const setting = options.ns_pos_printing_enabled_for || 'only_paid_orders';
+
+        if ( ! order || setting === 'disabled' ) {
+            return false;
+        }
+
+        return setting === 'all_orders'
+            || ( setting === 'partially_paid_orders' && [ 'paid', 'partially_paid' ].includes( order.payment_status ) )
+            || ( setting === 'only_paid_orders' && order.payment_status === 'paid' );
+    }
+
+    /**
+     * Open the receipt in a visible window when printing is enabled.
+     * A hidden iframe that calls window.print() locks the POS until reload.
+     */
+    offerOrderReceipt( order ) {
+        if ( ! order?.id ) {
+            return false;
+        }
+
+        const settings = this.settings.getValue();
+        const template = settings?.urls?.sale_printing_url;
+
+        if ( ! this.shouldPrintOrder( order ) ) {
+            return false;
+        }
+
+        if ( typeof template !== 'string' || template.length === 0 ) {
+            return false;
+        }
+
+        const url = template.replace( '{id}', order.id ).replace( '{reference_id}', order.id );
+        const preview = window.open( url, 'zashpos-receipt', 'noopener,noreferrer,width=520,height=760' );
+
+        if ( ! preview ) {
+            nsSnackBar.info( __( 'The receipt is ready. Allow pop-ups to preview it, or open it from Orders.' ) );
+        }
+
+        return true;
     }
 
     printOrderReceipt( order, mode ) {
@@ -1890,7 +1934,7 @@ export class POS {
          */
         const url     =   this.options.getValue().ns_pos_new_item_audio;
 
-        if ( url.length > 0 ) {
+        if ( typeof url === 'string' && url.length > 0 ) {
             ( new Audio( url ) ).play();
         }
 
