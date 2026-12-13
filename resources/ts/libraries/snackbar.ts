@@ -105,13 +105,13 @@ export class SnackBar {
 
         sampleSnack.appendChild( textNode );
         sampleSnack.appendChild( buttonsWrapper );
-        sampleSnack.setAttribute( 'class', `md:rounded py-2 px-3 md:w-2/5 w-full z-10 md:my-2 shadow-lg flex justify-between items-center zoom-in-entrance anim-duration-300 ns-notice ${snackThemeClass}` );
+        sampleSnack.setAttribute( 'class', `pointer-events-auto md:rounded py-2 px-3 max-w-full z-10 md:my-2 shadow-lg flex justify-between items-center zoom-in-entrance anim-duration-300 ns-notice ${snackThemeClass}` );
         
         snackWrapper.appendChild( sampleSnack );
 
         if ( document.getElementById( 'snack-wrapper' ) === null ) {
             snackWrapper.setAttribute( 'id', 'snack-wrapper' );
-            snackWrapper.setAttribute( 'class', 'absolute bottom-0 w-full flex justify-between items-center flex-col')
+            snackWrapper.setAttribute( 'class', 'pointer-events-none fixed inset-x-0 bottom-0 z-40 flex w-full max-w-full flex-col items-center overflow-x-hidden')
 
             document.body.appendChild( snackWrapper );
         }

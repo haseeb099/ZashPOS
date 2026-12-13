@@ -12,6 +12,7 @@ import nsProcurementQuantity from '~/popups/ns-procurement-quantity.vue';
 import nsProductPreview from '~/popups/ns-products-preview.vue';
 import nsPromptPopup from '~/popups/ns-prompt-popup.vue';
 import nsSelectPopup from '~/popups/ns-select-popup.vue';
+import { popupLayerStyle } from './libraries/popup-layer';
 
 
 const popups    =   { 
@@ -37,7 +38,7 @@ const nsPopups      =   createApp({
     data() {
         return {
             popups: [],
-            defaultClass: 'absolute top-0 left-0 w-full h-full items-center flex overflow-y-auto justify-center is-popup'
+            defaultClass: 'fixed inset-0 w-full h-full items-center flex overflow-y-auto justify-center is-popup'
         }
     },
     mounted() {
@@ -50,6 +51,9 @@ const nsPopups      =   createApp({
         });
     },
     methods: {
+        layerStyle( popup, key ) {
+            return popupLayerStyle( popup, key, this.popups );
+        },
         closePopup( popup, event ) {
             /**
              * This means we've strictly clicked on the container

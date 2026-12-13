@@ -395,6 +395,7 @@ export default {
                                 product.quantity = 1;
                             }
                             product.skipQuantityPrompt = true;
+                            product.mergeSameLine = true;
                             POS.addToCart( product );
                         },
                         error: ( error ) => {
@@ -471,6 +472,7 @@ export default {
         },
 
         addToTheCart( product ) {
+            product.mergeSameLine = true;
             POS.addToCart( product );
         },
 

@@ -24,6 +24,9 @@ areas, tables, kitchens, kitchen_categories, order_items, modifier_groups, modif
 ## POS dine-in
 - Order type identifier: `dine-in` (enabled in `ns_pos_order_types`; core defaults are `takeaway` + `delivery`)
 - Requires `zash_dine_table_id` on the order payload
+- Send to kitchen uses the default walk-in customer when nobody is selected, skips the instalments dialog, and tells the cashier to enable Allow Unpaid Orders when that setting is off
+- The cart header shows the selected table name (for example T1)
+- A dine-in order's Delivery column is N/A
 - Pre-check + locked assign: occupancy is rejected in `OrderAfterCheckPerformedEvent` and again under `lockForUpdate` inside `OrdersService::create()`'s transaction (rejection rolls back the order and stock)
 - On create: sets `current_order_id` + `occupied`, writes `zash_dine_order_items` with `kitchen_id` from category routing (null when unassigned/disabled kitchen)
 - On update (`OrderAfterUpdatedEvent`): new products get pending `zash_dine_order_items` once; existing pending rows re-resolve `kitchen_id` from the current product (same-line Grill→Bar / Unassigned replacements stay correctly filtered); started meals keep status/`kitchen_id`; removed products mark their row cancelled (already-cancelled rows stay cancelled). If the order leaves dine-in after a permitted type change, remaining kitchen rows are cancelled and the table is released so occupancy is not stranded

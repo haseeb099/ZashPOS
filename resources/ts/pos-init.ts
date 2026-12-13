@@ -33,7 +33,9 @@ import axios from "axios";
 import { io, Socket } from "socket.io-client";
 import { ReactiveObject } from "./libraries/reactive-objects";
 import { cartSatisfiesCouponRestrictions } from "./libraries/coupon-eligibility";
+import { findMergeableCartIndex, shouldMergeCartLine } from "./libraries/pos-cart-merge";
 import { resolvePosSection } from "./libraries/pos-layout-state";
+import { allowsUnpaidOrders, defaultCustomerId, UNPAID_ORDERS_KITCHEN_MESSAGE } from "./libraries/pos-order-guards";
 import { setPosSetting, unsetPosSetting } from "./libraries/pos-settings-state";
 
 /**
@@ -306,53 +308,20 @@ export class POS {
         }));
 
         /**
-         * this initial process will select the default
-         * customer and assign him to the POS
+         * Select the default walk-in customer before the POS is usable.
+         * A missing customer used to resolve immediately and then surface a
+         * persistent notice over the register picker.
          */
-        this.initialQueue.push(() => new Promise((resolve, reject) => {
-            const options = this.options.getValue();
-            const order = this.order.getValue();
-
-            if (options.ns_customers_default !== false) {
-                nsHttpClient.get(`/api/customers/${options.ns_customers_default}`)
-                    .subscribe({
-                        next: customer => {
-                            this.selectCustomer(customer);
-                            resolve({
-                                status: 'success',
-                                message: __('The customer has been loaded')
-                            });
-                        },
-                        error: (error) => {
-                            nsNotice
-                                .error( 
-                                    __( 'An error has occurred' ),
-                                    __( 'Unable to select the default customer. Looks like the customer no longer exists. Consider changing the default customer on the settings.' ),
-                                    {
-                                        actions: {
-                                            readMore: {
-                                                className: 'info',
-                                                label: __( 'Read More' ),
-                                                onClick: ( instance ) => {
-                                                    instance.close();
-                                                    window.open( 'https://my.nexopos.com/en/documentation/troubleshooting/no-default-customer', '_blank' );
-                                                }
-                                            }, 
-                                            close: {
-                                                label: __( 'Close' ),
-                                            }
-                                        }
-                                    })
-                            reject(error);
-                        }
-                    });
-            }
-
-            return resolve({
+        this.initialQueue.push(() => this.ensureDefaultCustomer().then(
+            () => ({
                 status: 'success',
-                message: __( 'No default customer is selected.' )
-            });
-        }));
+                message: __('The customer has been loaded'),
+            }),
+            () => ({
+                status: 'success',
+                message: __('No default customer is selected.'),
+            })
+        ));
 
         /**
          * Whenever there is a change
@@ -1167,19 +1136,31 @@ export class POS {
      * set on the order. 
      * @param orderFields Object
      */
-    submitOrder(orderFields = {}) {
+    submitOrder(orderFields: Record<string, any> = {}) {
         return new Promise(async (resolve, reject) => {
+            const skipInstalments = orderFields.skip_instalments === true;
+            const fields = { ...orderFields };
+            delete fields.skip_instalments;
+
             var order = {
                 ...<Order>this.order!.getValue(),
-                ...orderFields
+                ...fields
             };
 
-            let minimalPayment: number;
+            if (skipInstalments) {
+                order.support_instalments = false;
+                order.instalments = [];
+                order.total_instalments = 0;
+            }
 
-            try {
-                minimalPayment = this.resolveMinimalCreditPaymentPercent( order );
-            } catch ( exception ) {
-                return reject( exception );
+            let minimalPayment = 0;
+
+            if (!skipInstalments) {
+                try {
+                    minimalPayment = this.resolveMinimalCreditPaymentPercent( order );
+                } catch ( exception ) {
+                    return reject( exception );
+                }
             }
 
             /**
@@ -1187,22 +1168,34 @@ export class POS {
              * order is not "hold".
              */
             if (order.payment_status !== 'hold') {
-                if (order.payments.length === 0 && order.total > 0 && order.total > order.tendered) {
-                    if (this.options.getValue().ns_orders_allow_partial === 'no') {
-                        const message = __('Partially paid orders are disabled.');
-                        return reject({ status: 'error', message });
-                    } else if (minimalPayment >= 0) {
-                        try {
-                            const result = await this.canProceedAsLaidAway(order);
+                const tendered = Number(order.tendered) || 0;
+                const options = this.options.getValue();
+                const unpaid = (!Array.isArray(order.payments) || order.payments.length === 0) && order.total > 0 && tendered <= 0;
+                const partial = tendered > 0 && tendered < order.total;
 
-                            /**
-                             * the order might have been updated
-                             * by the layaway popup.
-                             */
-                            order = result.data.order;
-                        } catch (exception) {
-                            return reject(exception);
-                        }
+                if (unpaid && !allowsUnpaidOrders(options.ns_orders_allow_unpaid)) {
+                    const message = skipInstalments
+                        ? __(UNPAID_ORDERS_KITCHEN_MESSAGE)
+                        : __('Unable to proceed. Unpaid orders aren\'t allowed. This option could be changed on the settings.');
+                    return reject({ status: 'error', message });
+                }
+
+                if (partial && options.ns_orders_allow_partial === 'no') {
+                    const message = __('Partially paid orders are disabled.');
+                    return reject({ status: 'error', message });
+                }
+
+                if (unpaid && !skipInstalments && minimalPayment >= 0) {
+                    try {
+                        const result = await this.canProceedAsLaidAway(order);
+
+                        /**
+                         * the order might have been updated
+                         * by the layaway popup.
+                         */
+                        order = result.data.order;
+                    } catch (exception) {
+                        return reject(exception);
                     }
                 }
             }
@@ -1550,6 +1543,42 @@ export class POS {
         this._paymentsType.next(payments);
     }
 
+    /**
+     * Use the configured walk-in customer when the cart has nobody selected.
+     * Cashiers can sell and send a dine-in order without picking a name.
+     */
+    ensureDefaultCustomer() {
+        const order = this.order.getValue();
+
+        if (order?.customer?.id && order.customer.group) {
+            return Promise.resolve(order);
+        }
+
+        const id = defaultCustomerId(this.options.getValue().ns_customers_default);
+
+        if (id === null) {
+            return Promise.reject({
+                status: 'error',
+                message: __('No default customer is selected.'),
+            });
+        }
+
+        return new Promise((resolve, reject) => {
+            nsHttpClient.get(`/api/customers/${id}`)
+                .subscribe({
+                    next: (customer) => {
+                        this.selectCustomer(customer).then(resolve, reject);
+                    },
+                    error: (error) => {
+                        reject(error?.message ? error : {
+                            status: 'error',
+                            message: __('Unable to select the default customer. Looks like the customer no longer exists. Consider changing the default customer on the settings.'),
+                        });
+                    },
+                });
+        });
+    }
+
     selectCustomer(customer) {
         return new Promise((resolve, reject) => {
             const order = this.order.getValue();
@@ -1888,23 +1917,18 @@ export class POS {
          * If it's the case, we'll have to compare the added product
          * with what already exists and decide to increase the quantity or not.
          */
-        if ( this.settings.getValue().ns_pos_items_merge ) {
-            const existing      =   products.filter( product => {
-                /**
-                 * we might check other arguments
-                 * in case the products doesn't have the same meta.
-                 */
-                return (
-                    product.product_id === cartProduct.product_id &&
-                    product.tax_group_id === cartProduct.tax_group_id &&
-                    product.unit_id === cartProduct.unit_id &&
-                    product.unit_quantity_id === cartProduct.unit_quantity_id &&
-                    nsHooks.applyFilters( 'ns-pos-cart-products-mergeable', true, product, cartProduct )
-                );
-            });
+        const mergeSameLine = shouldMergeCartLine(
+            this.settings.getValue().ns_pos_items_merge,
+            product.mergeSameLine === true
+        );
 
-            if ( existing.length > 0 ) {
-                existing[0].quantity       +=  cartProduct.quantity;
+        if ( mergeSameLine ) {
+            const existingIndex = findMergeableCartIndex( products, cartProduct, ( existingProduct, incoming ) => {
+                return nsHooks.applyFilters( 'ns-pos-cart-products-mergeable', true, existingProduct, incoming );
+            } );
+
+            if ( existingIndex >= 0 ) {
+                products[ existingIndex ].quantity += cartProduct.quantity;
             } else {
                 /**
                  * push the new product

@@ -216,6 +216,8 @@
         const sendKitchenLabel = @json( __m( 'Send to kitchen', 'ZashDine' ) );
         const sendKitchenNeedItems = @json( __m( 'Add a product before sending the order to the kitchen.', 'ZashDine' ) );
         const sendKitchenFailed = @json( __m( 'Unable to send this order to the kitchen.', 'ZashDine' ) );
+        const sendKitchenNoCustomer = @json( __m( 'No default customer is selected.', 'ZashDine' ) );
+        const tableLabelText = @json( __m( 'Table', 'ZashDine' ) );
 
         const SendToKitchenButton = {
             name: 'zash-dine-send-kitchen',
@@ -249,7 +251,7 @@
                 }
             },
             methods: {
-                send() {
+                async send() {
                     const products = typeof POS.products?.getValue === 'function' ? POS.products.getValue() : [];
 
                     if ( ! products.length ) {
@@ -277,10 +279,19 @@
 
                     POS.order.next( order );
 
+                    if ( typeof POS.ensureDefaultCustomer === 'function' ) {
+                        try {
+                            await POS.ensureDefaultCustomer();
+                        } catch ( error ) {
+                            nsSnackBar.error( error?.message || sendKitchenNoCustomer );
+                            return;
+                        }
+                    }
+
                     const loading = Popup.show( window.nsPOSLoadingPopup );
 
-                    // Submit the cart as the POS computed it (subtotal, tax, total). Do not rewrite money fields.
-                    POS.submitOrder({ payment_status: 'unpaid' }).then( ( result ) => {
+                    // Unpaid dine-in, no instalment prompt. Totals stay as the POS computed them.
+                    POS.submitOrder({ payment_status: 'unpaid', skip_instalments: true }).then( ( result ) => {
                         try {
                             loading.close();
                         } catch ( exception ) {
@@ -325,6 +336,76 @@
         registerSendButton();
 
         nsHooks.addAction( 'ns-after-cart-reset', 'zash-dine/send-kitchen', registerSendButton, 30 );
+
+        const TableLabel = {
+            name: 'zash-dine-table-label',
+            props: [ 'order' ],
+            data() {
+                return {
+                    liveOrder: null,
+                    subscription: null,
+                };
+            },
+            computed: {
+                label() {
+                    const order = this.liveOrder || this.order || {};
+                    const dineIn = order?.type?.identifier === 'dine-in' || Number( order?.zash_dine_table_id ) > 0;
+
+                    if ( ! dineIn ) {
+                        return '';
+                    }
+
+                    const name = order.zash_dine_table_name || '';
+
+                    if ( name ) {
+                        return name;
+                    }
+
+                    const id = Number( order.zash_dine_table_id || 0 );
+
+                    return id > 0 ? '#' + id : '';
+                },
+            },
+            mounted() {
+                if ( typeof POS?.order?.subscribe === 'function' ) {
+                    this.subscription = POS.order.subscribe( ( order ) => {
+                        this.liveOrder = order;
+                    } );
+                }
+            },
+            unmounted() {
+                if ( this.subscription && typeof this.subscription.unsubscribe === 'function' ) {
+                    this.subscription.unsubscribe();
+                }
+            },
+            template: `
+                <div v-if="label" id="zash-dine-table-label" class="flex items-center px-3 font-semibold text-fontcolor">
+                    ${tableLabelText}: @{{ label }}
+                </div>
+            `,
+        };
+
+        const tableLabel = typeof window.markRaw === 'function'
+            ? window.markRaw( TableLabel )
+            : TableLabel;
+
+        const registerTableLabel = () => {
+            const buttons = POS.cartHeaderButtons?.getValue ? ( POS.cartHeaderButtons.getValue() || {} ) : {};
+
+            if ( buttons.zashDineTableLabel ) {
+                return;
+            }
+
+            buttons.zashDineTableLabel = tableLabel;
+
+            if ( typeof POS.cartHeaderButtons?.next === 'function' ) {
+                POS.cartHeaderButtons.next( buttons );
+            }
+        };
+
+        registerTableLabel();
+
+        nsHooks.addAction( 'ns-after-cart-reset', 'zash-dine/table-label', registerTableLabel, 35 );
 
         const requestedTable = () => {
             const params = new URLSearchParams( window.location.search );

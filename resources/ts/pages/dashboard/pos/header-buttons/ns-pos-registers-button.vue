@@ -58,7 +58,8 @@ export default {
 
                         if ( register === undefined ) {
                             return Popup.show( nsPosCashRegistersPopupVue, { resolve, reject }, {
-                                closeOnOverlayClick: false
+                                closeOnOverlayClick: false,
+                                interactivePriority: 100,
                             });
                         }
 

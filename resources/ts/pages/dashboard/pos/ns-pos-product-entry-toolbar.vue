@@ -171,6 +171,7 @@ export default {
 				product.quantity = 1;
 			}
 			product.skipQuantityPrompt = true;
+			product.mergeSameLine = true;
 			return product;
 		},
 		submitSearch(value) {
