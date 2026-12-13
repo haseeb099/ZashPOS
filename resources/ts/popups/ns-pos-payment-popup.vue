@@ -307,8 +307,11 @@ export default {
                     <button v-if="order.tendered >= order.total && hasCustomerPaymentRules" @click="submitOrder()" class="flex items-center justify-center w-1/3 text-2xl flex-auto h-12 ns-submit-button font-bold">
                         <span class="text-sm">{{ __( 'Submit Payment' ) }}</span>
                     </button>
-                    <button v-if="order.tendered < order.total && hasCustomerPaymentRules" @click="submitOrder({ payment_status: 'unpaid' })" class="flex items-center justify-center w-1/3 text-2xl flex-auto h-12 ns-layaway-button font-bold">
+                    <button v-if="order.tendered === 0 && order.total > 0 && hasCustomerPaymentRules" @click="submitOrder({ payment_status: 'unpaid' })" class="flex items-center justify-center w-1/3 text-2xl flex-auto h-12 ns-layaway-button font-bold">
                         <span class="text-sm">{{ __( 'Layaway' ) }}</span>
+                    </button>
+                    <button v-if="order.tendered > 0 && order.tendered < order.total && hasCustomerPaymentRules" data-payment-action="update" @click="submitOrder({ payment_status: 'unpaid' })" class="flex items-center justify-center w-1/3 text-2xl flex-auto h-12 font-bold">
+                        <span class="text-sm">{{ __( 'Update' ) }}</span>
                     </button>
                     <button @click="showPayment = true" class="w-1/3 flex ns-payment-button text-2xl flex-auto h-12 items-center justify-center font-bold">
                         <span class="text-sm mr-1">{{ __( 'Payment List' ) }}</span>
@@ -331,7 +334,7 @@ export default {
                                 <ns-button v-if="order.tendered === 0 && ! hasCustomerPaymentRules" disabled :type="'info'">
                                     <span><i class="las la-exclamation-triangle"></i> {{ __( 'Payment rules unavailable' ) }}</span>
                                 </ns-button>
-                                <ns-button v-if="order.tendered > 0 && hasCustomerPaymentRules" @click="submitOrder({ payment_status: 'unpaid' })" type="info">
+                                <ns-button v-if="order.tendered > 0 && order.tendered < order.total && hasCustomerPaymentRules" data-payment-action="update" @click="submitOrder({ payment_status: 'unpaid' })" type="info">
                                     <span><i class="las la-save"></i> {{ __( 'Update' ) }}</span>
                                 </ns-button>                         
                             </div>

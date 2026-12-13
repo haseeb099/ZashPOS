@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { findMergeableCartIndex, shouldMergeCartLine } from '../../resources/ts/libraries/pos-cart-merge.js';
-import { allowsUnpaidOrders, defaultCustomerId } from '../../resources/ts/libraries/pos-order-guards.js';
+import { allowsUnpaidOrders, defaultCustomerId, hasSelectedCustomer } from '../../resources/ts/libraries/pos-order-guards.js';
 import { popupLayerStyle } from '../../resources/ts/libraries/popup-layer.js';
 
 test('barcode and grid adds merge even when the merge setting is off', () => {
@@ -22,6 +22,14 @@ test('identical product and unit lines merge and different units stay separate',
     assert.equal(findMergeableCartIndex(products, same), 0);
     assert.equal(findMergeableCartIndex(products, otherUnit), -1);
     assert.equal(findMergeableCartIndex(products, same, () => false), -1);
+});
+
+test('walk-in fallback is only for an empty customer, not invalid payment rules', () => {
+    assert.equal(hasSelectedCustomer(undefined), false);
+    assert.equal(hasSelectedCustomer({}), false);
+    assert.equal(hasSelectedCustomer({ id: 4, group: null }), true);
+    assert.equal(hasSelectedCustomer({ id: 4, group: { minimal_credit_payment: '' } }), true);
+    assert.equal(hasSelectedCustomer({ id: 4, group: { minimal_credit_payment: 'abc' } }), true);
 });
 
 test('walk-in customer id ignores the unset settings value', () => {

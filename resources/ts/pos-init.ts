@@ -35,7 +35,7 @@ import { ReactiveObject } from "./libraries/reactive-objects";
 import { cartSatisfiesCouponRestrictions } from "./libraries/coupon-eligibility";
 import { findMergeableCartIndex, shouldMergeCartLine } from "./libraries/pos-cart-merge";
 import { resolvePosSection } from "./libraries/pos-layout-state";
-import { allowsUnpaidOrders, defaultCustomerId, UNPAID_ORDERS_KITCHEN_MESSAGE } from "./libraries/pos-order-guards";
+import { allowsUnpaidOrders, defaultCustomerId, hasSelectedCustomer, UNPAID_ORDERS_KITCHEN_MESSAGE } from "./libraries/pos-order-guards";
 import { setPosSetting, unsetPosSetting } from "./libraries/pos-settings-state";
 
 /**
@@ -1544,13 +1544,13 @@ export class POS {
     }
 
     /**
-     * Use the configured walk-in customer when the cart has nobody selected.
-     * Cashiers can sell and send a dine-in order without picking a name.
+     * Use the configured walk-in customer only when the cart has nobody selected.
+     * A selected customer with missing or invalid payment rules stays selected.
      */
     ensureDefaultCustomer() {
         const order = this.order.getValue();
 
-        if (order?.customer?.id && order.customer.group) {
+        if (hasSelectedCustomer(order?.customer)) {
             return Promise.resolve(order);
         }
 

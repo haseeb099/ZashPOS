@@ -27,19 +27,22 @@
         <div class="px-2 pb-2">
             <div class="-mx-2 flex flex-wrap">
                 <div class="pl-2 pr-1 flex-auto">
-                    <div id="numpad" class="grid grid-flow-row grid-cols-3 gap-2 grid-rows-3" style="padding: 1px">
-                        <div
-                            @click="inputValue( key )"
-                            :key="index"
-                            v-for="(key,index) of keys"
-                            style="margin:-1px;"
-                            class="ns-numpad-key text-2xl border h-16 flex items-center justify-center cursor-pointer">
-                            <span v-if="key.value !== undefined">{{ key.value }}</span>
-                            <i v-if="key.icon" class="las" :class="key.icon"></i>
+                    <div id="numpad" class="flex flex-col gap-2">
+                        <div class="grid grid-cols-3 gap-2">
+                            <div
+                                @click="inputValue( key )"
+                                :key="index"
+                                v-for="(key,index) of keys"
+                                :data-cash-key="key.identifier"
+                                class="ns-numpad-key text-2xl border h-16 flex items-center justify-center cursor-pointer">
+                                <span v-if="key.value !== undefined">{{ key.value }}</span>
+                                <i v-if="key.icon" class="las" :class="key.icon"></i>
+                            </div>
                         </div>
                         <div
                             @click="makeFullPayment()"
-                            class="hover:bg-green-500 col-span-3 bg-success-secondary border-success-tertiary text-2xl text-white border h-16 flex items-center justify-center cursor-pointer">
+                            data-cash-key="full"
+                            class="hover:bg-green-500 bg-success-secondary border-success-tertiary text-2xl text-white border h-16 flex items-center justify-center cursor-pointer">
                             {{ __( 'Full Payment' ) }}</div>
                     </div>
                 </div>
@@ -216,6 +219,10 @@ export default {
                     return nsSnackBar.error( __( 'Please provide a valid amount.' ) );
                 }
 
+                /**
+                 * Record only the typed tender. Full Payment is the control that
+                 * pays the remaining balance.
+                 */
                 POS.addPayment({
                     value: amount,
                     identifier: this.identifier,

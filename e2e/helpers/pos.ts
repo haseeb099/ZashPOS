@@ -589,14 +589,20 @@ export async function payPartial(page: Page, tableName: string): Promise<void> {
     const partial = total > 1 ? '1' : '0.01';
 
     for (const character of partial) {
-        const key = character === '.' ? '.' : character;
-        await numpad.getByText(key, { exact: true }).click();
+        const key = character === '.' ? 'dot' : character;
+        await numpad.locator(`[data-cash-key="${key}"]`).click();
     }
 
-    await numpad.locator('.la-share').click();
-    const update = popup.getByRole('button', { name: 'Update' });
-    await expect(update).toBeVisible({ timeout: 15000 });
-    await update.click();
+    await numpad.locator('[data-cash-key="next"]').click();
+
+    const tender = await popup.locator('#paid').innerText();
+    const tenderAmount = Number(tender.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/)?.[1] ?? '');
+    expect(tenderAmount, `Partial tender should be ${partial}, paid line was "${tender}"`).toBeCloseTo(Number(partial), 2);
+    expect(tenderAmount, `Partial tender paid the full total (${total})`).toBeLessThan(total);
+
+    const update = popup.locator('[data-payment-action="update"]:visible');
+    await expect(update.first()).toBeVisible({ timeout: 15000 });
+    await update.first().click();
     await expect(popup).toBeHidden({ timeout: 30000 });
 }
 

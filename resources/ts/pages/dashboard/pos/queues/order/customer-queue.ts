@@ -1,6 +1,7 @@
 import { Order } from "~/interfaces/order";
 import { Popup } from "~/libraries/popup";
 import { Queue } from "~/contracts/queue";
+import { hasSelectedCustomer } from "~/libraries/pos-order-guards";
 import { default as nsCustomerSelectionPopup }  from '~/popups/ns-pos-customer-select-popup.vue';
 
 declare const POS;
@@ -14,7 +15,11 @@ export class CustomerQueue implements Queue {
                 ? POS.order.getValue()
                 : this.order;
 
-            if ( current?.customer?.id && current.customer.group ) {
+            /**
+             * A chosen customer keeps their own payment rules.
+             * Missing or invalid rules must fail closed, not be replaced by the walk-in customer.
+             */
+            if ( hasSelectedCustomer( current?.customer ) ) {
                 return resolve( true );
             }
 
