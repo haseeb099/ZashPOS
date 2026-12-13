@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Role;
 use App\Models\Unit;
 use Database\Seeders\FirstCustomerDemoSeeder;
+use Illuminate\Support\Facades\Auth;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -18,14 +19,17 @@ class UpdateProductTest extends TestCase
      */
     public function test_create_product()
     {
-        Sanctum::actingAs(
-            Role::namespace( 'admin' )->users->first(),
-            ['*']
-        );
+        $admin = Role::namespace( 'admin' )->users->first();
 
         if ( Product::query()->doesntExist() ) {
+            Auth::login( $admin );
             $this->seed( FirstCustomerDemoSeeder::class );
         }
+
+        Sanctum::actingAs(
+            $admin,
+            ['*']
+        );
 
         $product = Product::query()->firstOrFail();
         $unit = Unit::query()->whereNotNull( 'group_id' )->first();
@@ -33,6 +37,10 @@ class UpdateProductTest extends TestCase
         if ( ! $unit instanceof Unit ) {
             $this->markTestSkipped( 'No selling unit is available.' );
         }
+
+        $suffix = $product->id . '-' . str_replace( '.', '', uniqid( '', true ) );
+        $barcode = 'QA-UPD-' . $suffix;
+        $sku = 'sample-sku-' . $suffix;
 
         $response = $this
             ->withSession( $this->app[ 'session' ]->all() )
@@ -46,13 +54,13 @@ class UpdateProductTest extends TestCase
                             'on_expiration' => 'prevent_sales',
                         ],
                         'identification' => [
-                            'barcode' => 'QA-1001',
+                            'barcode' => $barcode,
                             'barcode_type' => 'code128',
                             'category_id' => $product->category_id,
                             'description' => __( 'Created via tests' ),
                             'product_type' => 'product',
                             'type' => 'materialized',
-                            'sku' => 'sample-sku',
+                            'sku' => $sku,
                             'status' => 'available',
                             'stock_management' => 'enabled',
                         ],
