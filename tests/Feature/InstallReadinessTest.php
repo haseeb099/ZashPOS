@@ -19,6 +19,7 @@ use App\Services\UsersService;
 use Database\Seeders\FirstCustomerDemoSeeder;
 use Database\Seeders\FirstExampleProviderSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -238,5 +239,35 @@ class InstallReadinessTest extends TestCase
 
         $this->assertTrue( Product::query()->where( 'sku', 'QA-1001' )->exists() );
         $this->assertTrue( Provider::query()->where( 'email', 'john@nexopos.com' )->where( 'first_name', 'John' )->exists() );
+
+        $cashier = User::query()->where( 'username', 'cashier' )->first();
+        $this->assertNotNull( $cashier );
+        $this->assertTrue( (bool) $cashier->active );
+        $this->assertNull( $cashier->activation_token );
+        $this->assertTrue( Hash::check( 'Password123!', $cashier->password ) );
+        $this->assertTrue( $cashier->roles()->where( 'namespace', Role::STORECASHIER )->exists() );
+
+        $jane = Customer::withoutGlobalScopes()->where( 'email', 'jane@zashpos.test' )->first();
+        $this->assertNotNull( $jane );
+        $this->assertSame( (string) $jane->id, (string) ns()->option->get( 'ns_customers_default' ) );
+        $this->assertSame( 'no', ns()->option->get( 'ns_pos_action_permission_enabled' ) );
+    }
+
+    public function test_blank_unpaid_and_partial_order_flags_default_to_yes(): void
+    {
+        Option::query()->whereIn( 'key', [ 'ns_orders_allow_unpaid', 'ns_orders_allow_partial' ] )->delete();
+        ns()->option->rebuild();
+
+        $migration = require base_path( 'database/migrations/update/2026_12_13_053400_seed_unpaid_and_partial_order_defaults.php' );
+        $migration->up();
+
+        $this->assertSame( 'yes', ns()->option->get( 'ns_orders_allow_unpaid' ) );
+        $this->assertSame( 'yes', ns()->option->get( 'ns_orders_allow_partial' ) );
+
+        ns()->option->set( 'ns_orders_allow_partial', 'no' );
+        $migration->up();
+
+        $this->assertSame( 'no', ns()->option->get( 'ns_orders_allow_partial' ) );
+        $this->assertSame( 'yes', ns()->option->get( 'ns_orders_allow_unpaid' ) );
     }
 }

@@ -50,6 +50,15 @@ class Options
             'ns_pos_vat' => 'products_vat',
             'ns_pos_tax_type' => 'exclusive',
             'ns_pos_prefered_price' => 'net_prices',
+            /**
+             * Unpaid is yes so dine-in can send an order to the kitchen before payment.
+             * Partial is yes because the POS treats a zero-payment submit as a partial
+             * order and blocks it when this flag is "no". A store that wants full
+             * payment only can set both to no.
+             */
+            'ns_orders_allow_unpaid' => 'yes',
+            'ns_orders_allow_partial' => 'yes',
+            'ns_pos_action_permission_enabled' => 'no',
             'ns_pos_order_types' => [ 'takeaway', 'delivery' ],
             'ns_pos_registers_default_change_payment_type' => PaymentType::where( 'identifier', 'cash-payment' )->first()?->id ?? 1,
         ];

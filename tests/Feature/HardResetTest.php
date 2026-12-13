@@ -91,6 +91,8 @@ class HardResetTest extends TestCase
         $this->assertSame( 'products_vat', Option::query()->where( 'key', 'ns_pos_vat' )->value( 'value' ) );
         $this->assertSame( 'exclusive', Option::query()->where( 'key', 'ns_pos_tax_type' )->value( 'value' ) );
         $this->assertSame( 'net_prices', Option::query()->where( 'key', 'ns_pos_prefered_price' )->value( 'value' ) );
+        $this->assertSame( 'yes', Option::query()->where( 'key', 'ns_orders_allow_unpaid' )->value( 'value' ) );
+        $this->assertSame( 'yes', Option::query()->where( 'key', 'ns_orders_allow_partial' )->value( 'value' ) );
 
         return $this->assertTrue( true );
     }

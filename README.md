@@ -73,7 +73,7 @@ php artisan serve --host=127.0.0.1 --port=8000
 
 The browser installer is the same setup at `/do-setup/` (or open `/wizard`, which redirects there until the app is installed, then to sign-in). Sign-in uses the **username** (`admin`), not the email.
 
-`ns:demo` adds categories, a piece unit, a 10% exclusive tax group, a few products with stock, a retail customer, and a closed register. Payment types are created by `ns:setup`.
+`ns:demo` adds categories, a piece unit, a 10% exclusive tax group, a few products with stock, a retail customer, a store cashier (`cashier` / `Password123!`), and a closed register. The cashier is active and is not sent through a password-reset screen. Payment types are created by `ns:setup`. Allow Unpaid Orders and Allow Partial Orders default to yes: dine-in can send an unpaid order to the kitchen, and the POS treats that zero-payment submit as a partial order unless partial orders are allowed. A store that wants payment in full can set both to no.
 
 ### MySQL
 

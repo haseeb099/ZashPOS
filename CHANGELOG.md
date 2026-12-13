@@ -16,6 +16,8 @@ Tracks ZashPOS changes only, in Keep a Changelog style. Upstream NexoPOS notes s
 - ZashDine Phase 2c follow-up: table-picker race notice survives availability refresh (selection cleared until a free table is chosen again), popup shells stay within the viewport on tablet sizes, and Playwright covers empty/retry/race/dismiss/note-cancel error paths.
 
 ### Fixed
+- Fresh installs set Allow Unpaid Orders and Allow Partial Orders to yes. A missing value was treated as no, so ZashDine "Send to kitchen" (an order with no payment) was rejected as a partial order. An update migration fills the same defaults only when an existing install has no value. Partial stays yes because the POS treats a zero-payment submit as a partial order.
+- `php artisan ns:demo` creates cashier `cashier` / `Password123!` as an active store cashier with no password-reset token, and selects the walk-in customer as the POS default so the register picker is not covered by a missing-customer notice. The admin-password permission prompt stays off.
 - `php artisan ns:demo` can be run again when the demo SKUs or barcodes already exist. It reuses those products instead of failing on a duplicate barcode.
 - Store cashiers can open the orders list and reprint a sale or refund receipt. Fresh installs and existing databases grant `nexopos.read.orders`. Creating, updating, deleting, and refunding an order stay on their existing permissions.
 - Fresh install keeps Cash as the first payment type. The standalone PDQ row is created earlier by an update migration, so it now sorts after Cash, bank and customer account. A priority a store already set is left as it is.

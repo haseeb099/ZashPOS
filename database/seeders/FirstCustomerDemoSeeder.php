@@ -48,9 +48,11 @@ class FirstCustomerDemoSeeder extends Seeder
         $customerGroup->author_id = $customerGroup->author_id ?: $admin->id;
         $customerGroup->save();
 
-        $this->customer( $admin, $customerGroup );
+        $customer = $this->customer( $admin, $customerGroup );
+        $this->cashier( $admin );
         $this->register( $admin );
         $this->products( $admin, $category, $unit, $taxGroup );
+        $this->posDefaults( $customer, $customerGroup );
 
         if ( PaymentType::query()->where( 'identifier', 'cash-payment' )->doesntExist() ) {
             throw new \RuntimeException( 'Default payment types are missing. Run ns:setup before the demo seeder.' );
@@ -112,7 +114,7 @@ class FirstCustomerDemoSeeder extends Seeder
         return $group;
     }
 
-    private function customer( User $admin, CustomerGroup $group ): void
+    private function customer( User $admin, CustomerGroup $group ): Customer
     {
         $customer = Customer::withoutGlobalScopes()->where( 'email', 'jane@zashpos.test' )->first() ?? new Customer;
         $customer->username = $customer->username ?: 'jane.doe';
@@ -129,6 +131,57 @@ class FirstCustomerDemoSeeder extends Seeder
 
         if ( $user instanceof User ) {
             $user->assignRole( Role::STORECUSTOMER );
+        }
+
+        return $customer;
+    }
+
+    /**
+     * A cashier with a known password. No activation token, so sign-in does
+     * not send them through the set-new-password screen.
+     */
+    private function cashier( User $admin ): void
+    {
+        $cashier = User::query()->where( 'username', 'cashier' )->first() ?? new User;
+        $cashier->username = 'cashier';
+        $cashier->email = $cashier->email ?: 'cashier@zashpos.test';
+        $cashier->first_name = $cashier->first_name ?: 'Casey';
+        $cashier->last_name = $cashier->last_name ?: 'Cashier';
+        $cashier->active = true;
+        $cashier->author_id = $cashier->author_id ?: $admin->id;
+        $cashier->activation_token = null;
+        $cashier->activation_expiration = null;
+
+        if ( ! $cashier->exists || $cashier->password === null || $cashier->password === '' ) {
+            $cashier->password = Hash::make( 'Password123!' );
+        }
+
+        $cashier->save();
+        $cashier->assignRole( Role::STORECASHIER );
+    }
+
+    /**
+     * Point the POS at the walk-in customer and keep the admin-password
+     * permission prompt off. A missing default customer makes the POS show
+     * a blocking notice over the register picker.
+     */
+    private function posDefaults( Customer $customer, CustomerGroup $group ): void
+    {
+        $options = ns()->option;
+        $defaultCustomer = $options->get( 'ns_customers_default' );
+
+        if ( $defaultCustomer === null || $defaultCustomer === false || $defaultCustomer === '' || $defaultCustomer === 'no' ) {
+            $options->set( 'ns_customers_default', $customer->id );
+        }
+
+        $defaultGroup = $options->get( 'ns_customers_default_group' );
+
+        if ( $defaultGroup === null || $defaultGroup === false || $defaultGroup === '' || $defaultGroup === 'no' ) {
+            $options->set( 'ns_customers_default_group', $group->id );
+        }
+
+        if ( $options->get( 'ns_pos_action_permission_enabled' ) === null || $options->get( 'ns_pos_action_permission_enabled' ) === '' ) {
+            $options->set( 'ns_pos_action_permission_enabled', 'no' );
         }
     }
 
