@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 type LauncherPreference = {
@@ -146,7 +146,11 @@ async function mockOxen(
   });
 }
 
+const oxenManifest = resolve('modules/NsOxen/Public/build/.vite/manifest.json');
+
 test.describe('Oxen launcher positioning', () => {
+  test.skip(!existsSync(oxenManifest), 'NsOxen build is not present.');
+
   test('submits attachment bytes as multipart data and clears them after acceptance', async ({ page }) => {
     const messageRequests: string[] = [];
     await mockOxen(page, [], messageRequests);

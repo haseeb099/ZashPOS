@@ -11,6 +11,20 @@ class ComputeTaxesFromSales extends TestCase
 {
     use WithTaxTest;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->pinCurrencyPrecision( 5 );
+    }
+
+    protected function tearDown(): void
+    {
+        $this->restoreCurrencyPrecision();
+
+        parent::tearDown();
+    }
+
     public function test_product_tax_variable()
     {
         Sanctum::actingAs(

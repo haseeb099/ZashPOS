@@ -34,9 +34,7 @@ test.describe('POS interface', () => {
 
     test('keyboard shortcut: payment button is accessible', async ({ page }) => {
         // The payment button or shortcut chip should exist somewhere in the POS UI
-        const paymentTrigger = page.locator(
-            'button:has-text("Payment"), ns-button:has-text("Payment"), [class*="payment"]'
-        ).first();
+        const paymentTrigger = page.locator('#pay-button');
         await expect(paymentTrigger).toBeVisible({ timeout: 15_000 });
     });
 });

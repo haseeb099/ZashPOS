@@ -12,6 +12,20 @@ class CreateOrderTest extends TestCase
 {
     use WithAuthentication, WithOrderTest;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->pinCurrencyPrecision( 5 );
+    }
+
+    protected function tearDown(): void
+    {
+        $this->restoreCurrencyPrecision();
+
+        parent::tearDown();
+    }
+
     public function test_posting_order( $callback = null )
     {
         $this->count = 1;

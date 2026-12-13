@@ -58,8 +58,8 @@ test.describe('Dashboard – sub-sections', () => {
         await dashboard.navigateTo('products');
         await dashboard.waitForHydration();
 
-        // ns-crud table component should be in the DOM
-        const crudTable = page.locator('ns-crud, [class*="crud"]').first();
+        // Vue replaces <ns-crud> with the #crud-table root.
+        const crudTable = page.locator('#crud-table');
         await expect(crudTable).toBeVisible({ timeout: 10_000 });
     });
 
@@ -68,7 +68,7 @@ test.describe('Dashboard – sub-sections', () => {
         await dashboard.navigateTo('orders');
         await dashboard.waitForHydration();
 
-        const crudTable = page.locator('ns-crud, [class*="crud"]').first();
+        const crudTable = page.locator('#crud-table');
         await expect(crudTable).toBeVisible({ timeout: 10_000 });
     });
 
@@ -77,7 +77,7 @@ test.describe('Dashboard – sub-sections', () => {
         await dashboard.navigateTo('customers');
         await dashboard.waitForHydration();
 
-        const crudTable = page.locator('ns-crud, [class*="crud"]').first();
+        const crudTable = page.locator('#crud-table');
         await expect(crudTable).toBeVisible({ timeout: 10_000 });
     });
 });
