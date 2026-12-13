@@ -233,6 +233,7 @@ class InstallReadinessTest extends TestCase
     public function test_demo_seeder_and_provider_seeder_create_sellable_records(): void
     {
         $this->seed( FirstCustomerDemoSeeder::class );
+        $this->seed( FirstCustomerDemoSeeder::class );
         $this->seed( FirstExampleProviderSeeder::class );
 
         $this->assertTrue( Product::query()->where( 'sku', 'QA-1001' )->exists() );

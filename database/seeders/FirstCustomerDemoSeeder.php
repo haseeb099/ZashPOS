@@ -154,7 +154,7 @@ class FirstCustomerDemoSeeder extends Seeder
         $productService = app( ProductService::class );
 
         foreach ( $products as $item ) {
-            $product = Product::query()->where( 'sku', $item[ 'sku' ] )->first();
+            $product = $this->existingDemoProduct( $productService, $item[ 'sku' ] );
 
             if ( ! $product instanceof Product ) {
                 $created = $productService->create( [
@@ -162,7 +162,7 @@ class FirstCustomerDemoSeeder extends Seeder
                     'product_type' => 'product',
                     'type' => Product::TYPE_MATERIALIZED,
                     'category_id' => $category->id,
-                    'barcode' => $item[ 'sku' ],
+                    'barcode' => $this->availableDemoBarcode( $productService, $item[ 'sku' ] ),
                     'barcode_type' => 'code128',
                     'sku' => $item[ 'sku' ],
                     'status' => 'available',
@@ -207,5 +207,48 @@ class FirstCustomerDemoSeeder extends Seeder
                 'author' => $admin->id,
             ] );
         }
+    }
+
+    /**
+     * A previous run, or another catalog row, may already own the demo SKU or barcode.
+     */
+    private function existingDemoProduct( ProductService $productService, string $sku ): ?Product
+    {
+        $bySku = $productService->getProductUsingSKU( $sku );
+
+        if ( $bySku instanceof Product ) {
+            return $bySku;
+        }
+
+        $byBarcode = $productService->getProductUsingBarcode( $sku );
+
+        if ( ! $byBarcode instanceof Product ) {
+            return null;
+        }
+
+        if ( $byBarcode->sku === null || $byBarcode->sku === '' || $byBarcode->sku === $sku ) {
+            $byBarcode->sku = $sku;
+            $byBarcode->save();
+
+            return $byBarcode;
+        }
+
+        return null;
+    }
+
+    private function availableDemoBarcode( ProductService $productService, string $preferred ): string
+    {
+        $barcode = $preferred;
+        $suffix = 2;
+
+        while (
+            $productService->getProductUsingBarcode( $barcode ) instanceof Product
+            || $productService->getProductUsingSKU( $barcode ) instanceof Product
+        ) {
+            $barcode = $preferred . '-' . $suffix;
+            $suffix++;
+        }
+
+        return $barcode;
     }
 }

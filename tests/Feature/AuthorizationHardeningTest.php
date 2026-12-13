@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Classes\Cache;
 use App\Crud\HoldOrderCrud;
 use App\Crud\OrderInstalmentCrud;
 use App\Crud\ProcurementProductCrud;
 use App\Crud\ProviderProcurementsCrud;
 use App\Exceptions\NotEnoughPermissionException;
+use App\Models\Customer;
+use App\Models\CustomerGroup;
 use App\Models\Order;
+use App\Models\Permission;
 use App\Models\PermissionAccess;
 use App\Models\Product;
 use App\Models\ProductUnitQuantity;
@@ -15,6 +19,7 @@ use App\Models\Role;
 use App\Models\Tax;
 use App\Models\User;
 use App\Services\UsersService;
+use Database\Seeders\FirstCustomerDemoSeeder;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -170,14 +175,18 @@ final class AuthorizationHardeningTest extends TestCase
 
     public function test_custom_product_price_is_rejected_on_create_and_update(): void
     {
-        $this->attemptAuthenticate();
+        $this->seed( FirstCustomerDemoSeeder::class );
+        $this->actingAsOrderManager();
+        $previousFeatures = ns()->option->get( 'ns_pos_action_permission_restricted_features', [] );
+        ns()->option->set( 'ns_pos_action_permission_restricted_features', [] );
+
         $product = Product::notGrouped()->with( 'unit_quantities' )->first();
         $this->assertNotNull( $product );
         $unitQuantity = $product->unit_quantities->first();
         $this->assertInstanceOf( ProductUnitQuantity::class, $unitQuantity );
 
         $payload = $this->orderPayload( $product, $unitQuantity, [
-            'unit_price' => (float) $unitQuantity->sale_price + 1,
+            'unit_price' => (float) ( $unitQuantity->sale_price_edit ?? $unitQuantity->sale_price ) + 1,
         ] );
 
         $this->mockActionPermission( false );
@@ -190,11 +199,17 @@ final class AuthorizationHardeningTest extends TestCase
         $this->mockActionPermission( false );
         $payload['id'] = $created->json( 'data.order.id' );
         $this->json( 'PUT', "api/orders/{$payload['id']}", $payload )->assertForbidden();
+
+        ns()->option->set( 'ns_pos_action_permission_restricted_features', $previousFeatures ?: [] );
     }
 
     public function test_product_and_cart_discounts_are_rejected(): void
     {
-        $this->attemptAuthenticate();
+        $this->seed( FirstCustomerDemoSeeder::class );
+        $this->actingAsOrderManager();
+        $previousFeatures = ns()->option->get( 'ns_pos_action_permission_restricted_features', [] );
+        ns()->option->set( 'ns_pos_action_permission_restricted_features', [] );
+
         $product = Product::notGrouped()->with( 'unit_quantities' )->first();
         $this->assertNotNull( $product );
         $unitQuantity = $product->unit_quantities->first();
@@ -217,6 +232,80 @@ final class AuthorizationHardeningTest extends TestCase
         $this->clearUsersServiceMock();
         $this->mockActionPermission( false );
         $this->json( 'POST', 'api/orders', $cartDiscount )->assertForbidden();
+
+        ns()->option->set( 'ns_pos_action_permission_restricted_features', $previousFeatures ?: [] );
+    }
+
+    /**
+     * Order checks must not depend on whichever administrator the database already contains.
+     */
+    private function actingAsOrderManager(): User
+    {
+        $role = Role::query()->firstOrCreate(
+            [ 'namespace' => 'nexopos.test.order-manager' ],
+            [
+                'name' => 'Order Manager Test',
+                'description' => 'Creates orders for authorization hardening.',
+                'locked' => false,
+            ]
+        );
+
+        foreach ( [
+            'nexopos.create.orders',
+            'nexopos.update.orders',
+            'nexopos.read.orders',
+            'nexopos.cart.product-price',
+            'nexopos.cart.product-discount',
+            'nexopos.cart.discount',
+        ] as $namespace ) {
+            Permission::query()->firstOrCreate(
+                [ 'namespace' => $namespace ],
+                [ 'name' => $namespace, 'description' => $namespace ]
+            );
+            $role->addPermissions( $namespace );
+        }
+
+        $user = new User;
+        $user->username = 'order-manager-' . Str::random( 8 );
+        $user->email = $user->username . '@nexopos-test.invalid';
+        $user->password = Str::random( 16 );
+        $user->active = true;
+        $user->save();
+        $user->assignRole( $role->namespace );
+
+        Cache::forget( 'ns-all-permissions-' . $user->id );
+        Sanctum::actingAs( $user, [ '*' ] );
+
+        return $user;
+    }
+
+    private function orderCustomerId(): int
+    {
+        $group = CustomerGroup::query()->first();
+
+        if ( ! $group instanceof CustomerGroup ) {
+            $this->seed( FirstCustomerDemoSeeder::class );
+            $group = CustomerGroup::query()->first();
+        }
+
+        $customer = new Customer;
+        $customer->username = 'auth-cust-' . Str::random( 8 );
+        $customer->first_name = 'Auth';
+        $customer->last_name = 'Customer';
+        $customer->email = $customer->username . '@nexopos-test.invalid';
+        $customer->password = Str::random( 16 );
+        $customer->active = false;
+        $customer->group_id = $group?->id;
+        $customer->author_id = User::query()->orderBy( 'id' )->value( 'id' );
+        $customer->save();
+
+        $customerUser = User::query()->find( $customer->id );
+
+        if ( $customerUser instanceof User ) {
+            $customerUser->assignRole( Role::STORECUSTOMER );
+        }
+
+        return $customer->id;
     }
 
     private function mockActionPermission( bool $allowed ): void
@@ -234,7 +323,7 @@ final class AuthorizationHardeningTest extends TestCase
     private function orderPayload( Product $product, ProductUnitQuantity $unitQuantity, array $overrides = [] ): array
     {
         return [
-            'customer_id' => $this->attemptCreateCustomer()->id,
+            'customer_id' => $this->orderCustomerId(),
             'type' => [ 'identifier' => 'takeaway' ],
             'payment_status' => 'hold',
             'shipping' => 0,
@@ -245,7 +334,7 @@ final class AuthorizationHardeningTest extends TestCase
                     'product_id' => $product->id,
                     'unit_quantity_id' => $unitQuantity->id,
                     'quantity' => 1,
-                    'unit_price' => $unitQuantity->sale_price,
+                    'unit_price' => $unitQuantity->sale_price_edit ?? $unitQuantity->sale_price,
                     'discount' => 0,
                     'discount_percentage' => 0,
                 ], $overrides ),
