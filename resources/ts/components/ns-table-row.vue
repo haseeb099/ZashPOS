@@ -27,10 +27,10 @@
             </div>
         </td>
         <td :key="identifier" v-for="(column, identifier) of columns" class="font-sans p-1">
-            <template v-if="row[ identifier ] && row[ identifier ].type && row[ identifier ].type === 'link'">
-                <a class="relative z-30 text-primary underline" :target="row[ identifier ].target || '_self'" :href="row[ identifier ].href" v-html="sanitizeHTML( row[ identifier ].label )"></a>
+            <template v-if="cellLink( row[ identifier ] )">
+                <a class="relative z-30 text-primary underline" :target="cellLink( row[ identifier ] ).target || '_self'" :href="cellLink( row[ identifier ] ).href" v-html="sanitizeHTML( cellLink( row[ identifier ] ).label )"></a>
             </template>
-            <template v-if="typeof row[ identifier ] === 'string' || typeof row[ identifier ] === 'number'">
+            <template v-else-if="typeof row[ identifier ] === 'string' || typeof row[ identifier ] === 'number'">
                 <template v-if="column.attributes && column.attributes.length > 0">
                     <h3 class="fond-bold text-lg" v-html="sanitizeHTML( row[ identifier ] )"></h3>
                     <div class="flex md:-mx-1 md:flex-wrap flex-col md:flex-row text-xs">
@@ -74,6 +74,7 @@
 import { nsHttpClient, nsSnackBar } from "~/bootstrap";
 import { __ } from '~/libraries/lang';
 import { sanitizeHTML } from '~/libraries/sanitize';
+import { crudCellLink } from '~/libraries/crud-cell.js';
 import NsPosConfirmPopup from "~/popups/ns-pos-confirm-popup.vue";
 
 declare const nsEvent;
@@ -94,6 +95,9 @@ export default {
     methods: {
         __,
         sanitizeHTML,
+        cellLink( value ) {
+            return crudCellLink( value );
+        },
         getElementOffset(el) {
             const rect = el.getBoundingClientRect();
             

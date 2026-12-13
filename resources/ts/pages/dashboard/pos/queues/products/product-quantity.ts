@@ -19,7 +19,9 @@ export class ProductQuantityPromise {
              * that will only bypass quantity selection when we're 
              * processing the addQueue. Otherwhise it will open the POPUP.
              */
-            if ( options.ns_pos_show_quantity !== false || ! POS.processingAddQueue ) {
+            const promptForQuantity = ! product.skipQuantityPrompt && ( options.ns_pos_show_quantity !== false || ! POS.processingAddQueue );
+
+            if ( promptForQuantity ) {
                 Popup.show( nsPosQuantityPopup, { resolve, reject, product, data });
             } else {
                 const quantity = this.product.quantity || 1;

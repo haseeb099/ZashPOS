@@ -94,7 +94,7 @@ export default {
                 });
             }
 
-            POS.addToCart( product );
+            window.setTimeout( () => POS.addToCart( product ), 0 );
         },
 
         search() {
@@ -104,10 +104,6 @@ export default {
                     next: result => {
                         this.isLoading  =   false;
                         this.products   =   result;
-
-                        if ( this.products.length === 1 ) {
-                            this.addToCart( this.products[0] );
-                        }
 
                         if ( this.products.length === 0 ) {
                             return nsSnackBar.info( __( 'No product matches that search.' ) );

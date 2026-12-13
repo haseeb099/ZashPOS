@@ -72,7 +72,10 @@ export default {
                     },
                     error: ( error ) => {
                         this.priorVerification  =   true;
-                        nsSnackBar.error( error.message );
+                        const message = String( error?.message || '' );
+                        if ( ! /no register has been opened/i.test( message ) ) {
+                            nsSnackBar.error( message || __( 'An unexpected error occurred.' ) );
+                        }
                         this.loadRegisters();
                     }
                 });

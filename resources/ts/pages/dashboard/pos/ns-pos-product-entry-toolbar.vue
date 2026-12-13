@@ -167,6 +167,10 @@ export default {
 					result.product.selectedUnitQuantity?.sale_price || result.product.unit_quantities[0]?.sale_price || 0;
 				if (unitPrice > 0) product.quantity = result.scale.value / unitPrice;
 			}
+			if ( product.quantity === undefined || product.quantity === null || product.quantity === '' ) {
+				product.quantity = 1;
+			}
+			product.skipQuantityPrompt = true;
 			return product;
 		},
 		submitSearch(value) {

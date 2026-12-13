@@ -1819,9 +1819,14 @@ export class POS {
             total_price_net: 0,
             total_price_gross: 0,
             mode: product.mode || 'normal',
+            skipQuantityPrompt: product.skipQuantityPrompt === true,
             $original: product.$original || (() => product),
             $quantities: product.$quantities || undefined
         };
+
+        if ( product.skipQuantityPrompt ) {
+            cartProduct.quantity = Number( product.quantity ) || 1;
+        }
 
         /**
          * will determin if the 

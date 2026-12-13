@@ -8,7 +8,7 @@
         <select
             :value="widget.layout.name"
             :aria-label="__( 'Widget size' )"
-            class="absolute inset-0 cursor-pointer opacity-0"
+            class="ns-widget-size-select"
             @change="handleChange">
             <option
                 class="bg-input-background text-fontcolor"
@@ -46,3 +46,19 @@ export default {
     },
 };
 </script>
+<style scoped>
+.ns-widget-size-select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    opacity: 0;
+    color: transparent;
+    background: transparent;
+    font-size: 0;
+    cursor: pointer;
+}
+</style>

@@ -19,7 +19,10 @@
                 <template v-if="loaded && refunds.length > 0">
                     <div class="border-b border-box-edge flex flex-col md:flex-row" :key="refund.id" v-for="refund of refunds">
                         <div class="w-full md:flex-auto p-2">
-                            <h3 class="font-semibold mb-1">{{ order.code }}</h3>
+                            <h3 class="font-semibold mb-1">
+                                <a v-if="orderCode.href" class="underline" :href="orderCode.href" :target="orderCode.target">{{ orderCode.label }}</a>
+                                <span v-else>{{ orderCode.label }}</span>
+                            </h3>
                             <div>
                                 <ul class="flex -mx-1 text-sm text-font">
                                     <li class="px-1">{{ __( 'Total' ) }} : {{ nsCurrency( refund.total ) }}</li>
@@ -60,6 +63,7 @@ import popupResolver from '~/libraries/popup-resolver';
 import { nsSnackBar } from '~/bootstrap';
 import Print from '~/libraries/print';
 import { nsCurrency } from '~/filters/currency';
+import { crudCellLink, crudCellText } from '~/libraries/crud-cell.js';
 
 export default {
     name: 'ns-orders-refund-popup',
@@ -75,6 +79,15 @@ export default {
             systemUrls,
             print: new Print({ urls: systemUrls, options: systemOptions })
         }
+    },
+    computed: {
+        orderCode() {
+            return crudCellLink( this.order?.code ) || {
+                label: crudCellText( this.order?.code ),
+                href: '',
+                target: '_self',
+            };
+        },
     },
     methods: {
         __,

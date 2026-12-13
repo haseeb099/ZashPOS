@@ -24,11 +24,11 @@ export default {
             nsComponents: () => nsComponents
         }
     }, 
-    emits: [ 'updated', 'saved' ],
+    emits: [ 'updated', 'saved', 'back' ],
     mounted() {
         this.loadForm();
     },
-    props: [ 'src', 'createUrl', 'fieldClass', 'submitUrl', 'submitMethod', 'disableTabs', 'queryParams', 'popup' ],
+    props: [ 'src', 'createUrl', 'fieldClass', 'submitUrl', 'submitMethod', 'disableTabs', 'queryParams', 'popup', 'embedded' ],
     computed: {
         activeTabFields() {
             for( let identifier in this.form.tabs ) {
@@ -271,7 +271,8 @@ export default {
                         <span v-if="form.main.name">{{ form.main.label }}</span>
                     </label>
                     <div for="title" class="text-sm my-2">
-                        <a v-if="links.list && ! popup" :href="links.list" class="rounded-full border px-2 py-1 ns-inset-button error">{{ __( 'Go Back' ) }}</a>
+                        <button v-if="links.list && ! popup && embedded" type="button" @click="$emit( 'back' )" class="rounded-full border px-2 py-1 ns-inset-button error">{{ __( 'Go Back' ) }}</button>
+                        <a v-else-if="links.list && ! popup" :href="links.list" class="rounded-full border px-2 py-1 ns-inset-button error">{{ __( 'Go Back' ) }}</a>
                     </div>
                 </div>
                 <template v-if="form.main.name">

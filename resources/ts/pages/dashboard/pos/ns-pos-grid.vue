@@ -391,6 +391,10 @@ export default {
                                 }
                             }
 
+                            if ( product.quantity === undefined || product.quantity === null || product.quantity === '' ) {
+                                product.quantity = 1;
+                            }
+                            product.skipQuantityPrompt = true;
                             POS.addToCart( product );
                         },
                         error: ( error ) => {

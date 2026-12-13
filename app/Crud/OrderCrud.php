@@ -395,6 +395,23 @@ class OrderCrud extends CrudService
             );
         }
 
+        $canRefund = ! in_array( $paymentStatus, [
+            Order::PAYMENT_HOLD,
+            Order::PAYMENT_VOID,
+            Order::PAYMENT_REFUNDED,
+            Order::PAYMENT_UNPAID,
+        ], true );
+
+        if ( $canRefund ) {
+            $entry->action(
+                identifier: 'ns.order-refund',
+                label: '<i class="mr-2 las la-undo"></i> ' . __( 'Refund' ),
+                type: 'POPUP',
+                url: ns()->url( '/dashboard/orders/edit/' . $entry->id ),
+                permissions: [ 'nexopos.refund.orders' ],
+            );
+        }
+
         $entry->action(
             identifier: 'ns.order-options',
             label: '<i class="mr-2 las la-cogs"></i> ' . __( 'Options' ),
