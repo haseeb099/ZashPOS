@@ -23,6 +23,10 @@ final class ZashDinePosScriptTest extends TestCase
         $this->assertStringContainsString( 'window.setInterval', $html );
         $this->assertStringContainsString( "identifier: 'zash-dine/dine-in'", $html );
         $this->assertStringContainsString( 'zashDineRestoresTable', $html );
+        $this->assertStringContainsString( 'registerSendButton', $html );
+        $this->assertStringContainsString( 'POS.types.subscribe', $html );
+        $this->assertStringContainsString( 'applyTableFromUrl', $html );
+        $this->assertStringNotContainsString( 'let tableApplied', $html );
         $this->assertStringContainsString( '/api/zash-dine/floor', $html );
         $this->assertStringContainsString( 'ZashDineTablePickerPopup', $html );
         $this->assertStringContainsString( 'Popup.show', $html );

@@ -16,7 +16,7 @@
                 </div>
                 <div id="change" class="h-16 flex justify-between items-center border elevation-surface warning text-xl md:text-3xl p-2">
                     <span>{{ __( 'Change' ) }} : </span>
-                    <span>{{ nsCurrency( order.change ) }}</span>
+                    <span>{{ nsCurrency( order.change > 0 ? order.change : 0 ) }}</span>
                 </div>
                 <div id="change" class="col-span-2 h-16 flex justify-between items-center elevation-surface border text-xl md:text-3xl p-2">
                     <span>{{ __( 'Screen' ) }} : </span>
@@ -160,24 +160,34 @@ export default {
                 return nsSnackBar.error( __( `You're not allowed to add a discount on the cart.` ) );
             }
         },
+        amountDue( order ) {
+            return Math.max( 0, Number( order?.total || 0 ) - Number( order?.tendered || 0 ) );
+        },
         makeFullPayment() {
-            const order     =   POS.order.getValue();
+            const order = POS.order.getValue();
+            const due = this.amountDue( order );
+
+            if ( due <= 0 ) {
+                this.backValue = '0';
+                this.allSelected = true;
+                this.$emit( 'submit' );
+
+                return;
+            }
+
             Popup.show( nsPosConfirmPopupVue, {
                 title: __( 'Confirm Full Payment' ),
-                message: __( 'A full payment will be made using {paymentType} for {total}' )
+                message: __( 'Pay the remaining {amount} with {paymentType}. The amount on the screen is replaced by what is still due.' )
                     .replace( '{paymentType}', this.label )
-                    .replace( '{total}', nsCurrency( this.order.total ) ),
+                    .replace( '{amount}', nsCurrency( due ) ),
                 onAction: ( action ) => {
                     if ( action ) {
-                        const order     =   POS.order.getValue();
+                        const fresh = POS.order.getValue();
+                        const balance = this.amountDue( fresh );
 
-                        /**
-                         * to avoid inputing
-                         * new amount when first payment fails.
-                         */
-                        if ( order.tendered < order.total ) {
+                        if ( balance > 0 ) {
                             POS.addPayment({
-                                value: this.order.total - order.tendered,
+                                value: balance,
                                 identifier: this.identifier,
                                 selected: false,
                                 label: this.label,
@@ -186,7 +196,8 @@ export default {
                         }
 
                         this.$emit( 'submit' );
-                        this.backValue     =   '0';
+                        this.backValue = '0';
+                        this.allSelected = true;
                     }
                 }
             })

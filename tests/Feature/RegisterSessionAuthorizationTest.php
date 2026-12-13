@@ -99,6 +99,18 @@ class RegisterSessionAuthorizationTest extends TestCase
         app( CashRegistersService::class )->$method( $register, 10, null );
     }
 
+    public function test_opened_register_list_names_the_cashier(): void
+    {
+        $register = $this->openRegister();
+
+        $this->getJson( 'api/cash-registers' )
+            ->assertOk()
+            ->assertJsonFragment( [
+                'id' => $register->id,
+                'used_by_username' => $this->owner->username,
+            ] );
+    }
+
     public function test_owner_id_can_be_hydrated_as_a_string(): void
     {
         $register = $this->openRegister();

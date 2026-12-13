@@ -220,10 +220,33 @@
         const SendToKitchenButton = {
             name: 'zash-dine-send-kitchen',
             props: [ 'order' ],
+            data() {
+                return {
+                    liveOrder: null,
+                    subscription: null,
+                };
+            },
             computed: {
-                isDineIn() {
-                    return this.order?.type?.identifier === 'dine-in';
+                currentOrder() {
+                    return this.liveOrder || this.order || {};
                 },
+                isDineIn() {
+                    const order = this.currentOrder;
+
+                    return order?.type?.identifier === 'dine-in' || Number( order?.zash_dine_table_id ) > 0;
+                },
+            },
+            mounted() {
+                if ( typeof POS?.order?.subscribe === 'function' ) {
+                    this.subscription = POS.order.subscribe( ( order ) => {
+                        this.liveOrder = order;
+                    } );
+                }
+            },
+            unmounted() {
+                if ( this.subscription && typeof this.subscription.unsubscribe === 'function' ) {
+                    this.subscription.unsubscribe();
+                }
             },
             methods: {
                 send() {
@@ -234,8 +257,29 @@
                         return;
                     }
 
+                    const order = POS.order.getValue();
+                    const params = new URLSearchParams( window.location.search );
+                    const urlTable = Number( params.get( 'table' ) || 0 );
+
+                    if ( urlTable > 0 && ! order.zash_dine_table_id ) {
+                        order.zash_dine_table_id = urlTable;
+                        order.zash_dine_table_name = params.get( 'table_name' ) || '';
+                    }
+
+                    if ( order?.type?.identifier !== 'dine-in' ) {
+                        const types = POS.types?.getValue ? POS.types.getValue() : {};
+                        const dineIn = Object.values( types ).find( ( type ) => type?.identifier === 'dine-in' );
+
+                        if ( dineIn ) {
+                            order.type = dineIn;
+                        }
+                    }
+
+                    POS.order.next( order );
+
                     const loading = Popup.show( window.nsPOSLoadingPopup );
 
+                    // Submit the cart as the POS computed it (subtotal, tax, total). Do not rewrite money fields.
                     POS.submitOrder({ payment_status: 'unpaid' }).then( ( result ) => {
                         try {
                             loading.close();
@@ -263,48 +307,100 @@
             `,
         };
 
-        nsHooks.addAction( 'ns-after-cart-reset', 'zash-dine/send-kitchen', () => {
+        const kitchenButton = typeof window.markRaw === 'function'
+            ? window.markRaw( SendToKitchenButton )
+            : SendToKitchenButton;
+
+        const registerSendButton = () => {
             const buttons = POS.cartButtons.getValue() || {};
-            buttons.zashDineSendKitchen = SendToKitchenButton;
+
+            if ( buttons.zashDineSendKitchen ) {
+                return;
+            }
+
+            buttons.zashDineSendKitchen = kitchenButton;
             POS.cartButtons.next( buttons );
-        }, 30 );
+        };
 
-        const tableId = new URLSearchParams( window.location.search ).get( 'table' );
+        registerSendButton();
 
-        if ( tableId ) {
-            let tableApplied = false;
+        nsHooks.addAction( 'ns-after-cart-reset', 'zash-dine/send-kitchen', registerSendButton, 30 );
 
-            const applyTable = () => {
-                if ( tableApplied || typeof POS.order?.getValue !== 'function' ) {
-                    return;
-                }
+        const requestedTable = () => {
+            const params = new URLSearchParams( window.location.search );
+            const id = Number( params.get( 'table' ) || 0 );
 
-                const types = POS.types?.getValue ? POS.types.getValue() : {};
-                const dineIn = Object.values( types ).find( ( type ) => type?.identifier === 'dine-in' );
+            if ( ! id ) {
+                return null;
+            }
 
-                if ( ! dineIn ) {
-                    return;
-                }
+            return {
+                id,
+                name: params.get( 'table_name' ) || '',
+            };
+        };
 
-                tableApplied = true;
-                Object.values( types ).forEach( ( type ) => {
-                    type.selected = type.identifier === 'dine-in';
-                } );
+        let applyingTable = false;
 
-                if ( typeof POS.types?.next === 'function' ) {
-                    POS.types.next( types );
+        const applyTableFromUrl = () => {
+            if ( applyingTable || typeof POS.order?.getValue !== 'function' ) {
+                return;
+            }
+
+            const requested = requestedTable();
+
+            if ( ! requested ) {
+                return;
+            }
+
+            const types = POS.types?.getValue ? POS.types.getValue() : {};
+            const dineIn = Object.values( types ).find( ( type ) => type?.identifier === 'dine-in' );
+
+            if ( ! dineIn ) {
+                return;
+            }
+
+            applyingTable = true;
+
+            try {
+                const selected = Object.values( types ).find( ( type ) => type?.selected && type.identifier === 'dine-in' );
+
+                if ( ! selected ) {
+                    Object.values( types ).forEach( ( type ) => {
+                        type.selected = type.identifier === 'dine-in';
+                    } );
+
+                    if ( typeof POS.types?.next === 'function' ) {
+                        POS.types.next( types );
+                    }
                 }
 
                 const order = POS.order.getValue();
-                order.type = dineIn;
-                order.zash_dine_table_id = Number( tableId );
-                order.zash_dine_table_name = new URLSearchParams( window.location.search ).get( 'table_name' ) || '';
-                POS.order.next( order );
-            };
 
-            nsHooks.addAction( 'ns-after-cart-reset', 'zash-dine/open-table', applyTable, 40 );
-            applyTable();
+                if (
+                    order?.type?.identifier === 'dine-in'
+                    && Number( order.zash_dine_table_id ) === requested.id
+                    && ( order.zash_dine_table_name || '' ) === requested.name
+                ) {
+                    return;
+                }
+
+                order.type = dineIn;
+                order.zash_dine_table_id = requested.id;
+                order.zash_dine_table_name = requested.name;
+                POS.order.next( order );
+            } finally {
+                applyingTable = false;
+            }
+        };
+
+        nsHooks.addAction( 'ns-after-cart-reset', 'zash-dine/open-table', applyTableFromUrl, 40 );
+
+        if ( typeof POS.types?.subscribe === 'function' ) {
+            POS.types.subscribe( () => applyTableFromUrl() );
         }
+
+        applyTableFromUrl();
 
         nsHooks.addAction( 'ns-order-before-submit', 'zash-dine/require-table', ( order ) => {
             if ( order?.type?.identifier !== 'dine-in' ) {

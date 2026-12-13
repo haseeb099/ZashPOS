@@ -42,6 +42,15 @@ export default {
         popupResolver,
 
         async selectRegister( register ) {
+            if ( register.status === 'opened' || register.status === 'in-use' ) {
+                const name = register.used_by_username || register.cashier?.username;
+                const message = name
+                    ? __( 'This register is already open. {name} has it open.' ).replace( '{name}', name )
+                    : __( 'This register is already open.' );
+
+                return nsSnackBar.error( message );
+            }
+
             if ( register.status !== 'closed' ) {
                 return nsSnackBar.error( __( 'Unable to open this register. Only closed register can be opened.' ) );
             }

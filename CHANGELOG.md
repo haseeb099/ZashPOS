@@ -5,6 +5,7 @@ Tracks ZashPOS changes only, in Keep a Changelog style. Upstream NexoPOS notes s
 ## [Unreleased]
 
 ### Fixed
+- A new dine-in cart opened from the floor preselects Dine-in and the table, and Send to kitchen is available before the order is saved. It submits the cart as an unpaid order with the totals the POS already computed. An opened register tile says who has it open. Cash Full Payment pays only the amount still due, and change is not shown as a negative number.
 - Order codes that are links render as links on the orders list and on Order Refunds, instead of the raw link object. Paid orders have a Refund row action that opens the refund tab. The POS Customers button opens customer selection, and Go Back from a new customer stays on the POS. A barcode scan adds quantity 1 without opening the quantity keypad, and product search Enter no longer auto-picks the first result. The missing-register prompt no longer starts with an error toast. Sale Complete Sound describes the sound, widget size controls no longer show layout text, and the first notifications and telemetry requests after login retry a transient 401.
 - POS no longer stays blocked after an order is placed or held: checkout and hold popups always close, and the receipt opens in a visible window when printing is enabled (H-9, M-3, L-6).
 - POS barcode entry submits on Enter and says when nothing matches. Product search no longer crashes when a result has no category, which had left the screen dimmed (M-6).
