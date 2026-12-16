@@ -195,7 +195,7 @@ export default {
             return classes.join( ' ' );
         },
         erase() {
-            this.selectDate({ date: moment( ns.date.current ) });
+            this.$emit( 'set', null );
         },
 
         isInRange( calendar ) {

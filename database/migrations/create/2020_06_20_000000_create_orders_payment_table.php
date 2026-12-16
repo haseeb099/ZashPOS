@@ -25,6 +25,7 @@ return new class extends Migration
                 $table->integer( 'author_id' );
                 $table->string( 'identifier' );
                 $table->string( 'uuid' )->nullable();
+                $table->string( 'reference' )->nullable();
                 $table->timestamps();
             } );
         }

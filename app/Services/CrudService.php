@@ -52,7 +52,7 @@ class CrudService
     /**
      * Protected columns
      *
-     * @var array $columns
+     * @var array
      */
     protected $columns = [];
 
@@ -93,14 +93,14 @@ class CrudService
     /**
      * define where in statement
      *
-     * @var array $whereIn
+     * @var array
      */
     protected $whereIn = [];
 
     /**
      * define tabs relations
      *
-     * @var array $tabsRelations
+     * @var array
      */
     protected $tabsRelations = [];
 
@@ -126,7 +126,7 @@ class CrudService
     /**
      * define all fiels that shouldn't be used for saving
      *
-     * @var array $skippable
+     * @var array
      */
     public $skippable = [];
 
@@ -134,7 +134,7 @@ class CrudService
      * Define the files that are allowed
      * do be used while saving or updating an entry.
      *
-     * @var array $fillable
+     * @var array
      */
     public $fillable = [];
 
@@ -143,7 +143,7 @@ class CrudService
      * entry returned by getEntries. Takes precedence over
      * (and is merged with) the model's own $hidden array.
      *
-     * @var array $hidden
+     * @var array
      */
     protected $hidden = [];
 
@@ -180,7 +180,8 @@ class CrudService
     /**
      * Define the columns that should
      * be included on the exportation.
-     * @var array $exportColumns
+     *
+     * @var array
      */
     protected $exportColumns = [];
 
@@ -188,7 +189,7 @@ class CrudService
      * This defines the casts that applies
      * to every entry on a crud table.
      *
-     * @var array $casts
+     * @var array
      */
     protected $casts = [
         'created_at' => DateCast::class,
@@ -208,12 +209,12 @@ class CrudService
      * and unsuccessful operations.
      */
     /**
-     * @var string $bulkDeleteSuccessMessage
+     * @var string
      */
     protected $bulkDeleteSuccessMessage;
 
     /**
-     * @var string $bulkDeleteDangerMessage
+     * @var string
      */
     protected $bulkDeleteDangerMessage;
 
@@ -221,7 +222,7 @@ class CrudService
      * Store the values that should be
      * picked from relations
      *
-     * @var array $pick
+     * @var array
      */
     protected $pick = [];
 
@@ -229,21 +230,21 @@ class CrudService
      * Store relations that should be joined to every
      * request made to the database using the model provided
      *
-     * @var array $relations
+     * @var array
      */
     protected $relations = [];
 
     /**
      * Keeps the table name for the provided model
      *
-     * @var string $table
+     * @var string
      */
     protected $table;
 
     /**
      * Define the main route identifier.
      *
-     * @var string $mainRoute
+     * @var string
      */
     protected $mainRoute;
 
@@ -251,7 +252,7 @@ class CrudService
      * Define the attributes to use while using
      * the crud component on a search-select field.
      *
-     * @var array $optionAttributes
+     * @var array
      */
     protected $optionAttributes = [
         'label' => 'name',
@@ -261,7 +262,7 @@ class CrudService
     /**
      * Reflection instance for the current class
      *
-     * @var ReflectionClass $reflection
+     * @var ReflectionClass
      */
     private $reflection;
 

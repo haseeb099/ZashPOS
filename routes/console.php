@@ -3,6 +3,7 @@
 use App\Jobs\CheckForUpdatesJob;
 use App\Jobs\ClearHoldOrdersJob;
 use App\Jobs\ClearModuleTempJob;
+use App\Jobs\ComputeDayReportJob;
 use App\Jobs\DeleteExpiredOptionsJob;
 use App\Jobs\DetectLowStockProductsJob;
 use App\Jobs\DetectScheduledTransactionsJob;
@@ -12,6 +13,7 @@ use App\Jobs\StockProcurementJob;
 use App\Jobs\TrackLaidAwayOrdersJob;
 use App\Models\Transaction;
 use App\Services\Helper;
+use App\Services\ReportService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -109,6 +111,15 @@ if ( Helper::installed() ) {
      * on GitHub and store the result as an option.
      */
     Schedule::job( new CheckForUpdatesJob )->dailyAt( '08:00' );
+
+    /**
+     * Keep today's dashboard day fresh, and roll the current year into the annual report
+     * even when per-order jobs were queued while the worker was down.
+     */
+    Schedule::job( new ComputeDayReportJob )->hourly();
+    Schedule::call( function () {
+        app( ReportService::class )->rebuildYearFromOrders( (int) now()->year );
+    } )->dailyAt( '00:15' )->name( 'zashpos-annual-report' );
 
     include_once __DIR__ . '/console/transactions.php';
 }

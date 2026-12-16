@@ -3,8 +3,12 @@
 namespace App\Services;
 
 use App\Events\UserAfterActivationSuccessfulEvent;
+use App\Models\Customer;
+use App\Models\CustomerGroup;
 use App\Models\PaymentType;
+use App\Models\Role;
 use App\Models\User;
+use App\Models\UserAttribute;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Artisan;
@@ -14,6 +18,8 @@ use Illuminate\Support\Str;
 
 class SetupService
 {
+    public const WALK_IN_EMAIL = 'walkin@zashpos.test';
+
     public Options $options;
 
     /**
@@ -112,13 +118,13 @@ class SetupService
     {
         $domain = parse_url( url()->to( '/' ) );
 
-        ns()->envEditor->set( 'APP_URL', url()->to( '/' ) );
-        ns()->envEditor->set( 'SESSION_DOMAIN', $domain[ 'host' ] );
-        ns()->envEditor->set( 'SANCTUM_STATEFUL_DOMAINS', $domain[ 'host' ] . ( isset( $domain[ 'port' ] ) ? ':' . $domain[ 'port' ] : '' ) );
+        ns()->envEditor->set( 'APP_URL', url()->to( '/' ), overwrite: false );
+        ns()->envEditor->set( 'SESSION_DOMAIN', $domain[ 'host' ], overwrite: false );
+        ns()->envEditor->set( 'SANCTUM_STATEFUL_DOMAINS', $domain[ 'host' ] . ( isset( $domain[ 'port' ] ) ? ':' . $domain[ 'port' ] : '' ), overwrite: false );
 
-        ns()->envEditor->set( 'REVERB_APP_ID', 'app-key-' . Str::random( 10 ) );
-        ns()->envEditor->set( 'REVERB_APP_KEY', 'app-key-' . Str::random( 10 ) );
-        ns()->envEditor->set( 'REVERB_APP_SECRET', Str::uuid() );
+        ns()->envEditor->set( 'REVERB_APP_ID', 'app-key-' . Str::random( 10 ), overwrite: false );
+        ns()->envEditor->set( 'REVERB_APP_KEY', 'app-key-' . Str::random( 10 ), overwrite: false );
+        ns()->envEditor->set( 'REVERB_APP_SECRET', Str::uuid(), overwrite: false );
     }
 
     public function updateAppDBConfiguration( $data )
@@ -170,8 +176,11 @@ class SetupService
         /**
          * ZashPOS uses Sanctum, we're making sure to publish the package.
          */
+        /**
+         * Publish Sanctum files only when they are missing. --force rewrites
+         * the tracked config and migration with the package stub and fails Pint.
+         */
         Artisan::call( 'vendor:publish', [
-            '--force' => true,
             '--provider' => 'Laravel\Sanctum\SanctumServiceProvider',
         ] );
 
@@ -180,30 +189,62 @@ class SetupService
         ] );
 
         /**
-         * we'll register all "update" migration
-         * as already run as these migration are supposed
-         * to be integrated on "create" files.
+         * Core and create migrations build the schema, roles and permissions.
          */
         ns()->update
             ->getMigrations(
                 directories: [ 'core', 'create' ],
                 ignoreMigrations: true
             )
+            ->sort()
+            ->values()
             ->each( function ( $file ) {
                 ns()->update->executeMigrationFromFileName( $file );
             } );
 
         /**
-         * The update migrations shouldn't be executed.
-         * This should improve the speed during the installation.
+         * Update migrations that provision accounting need an author.
+         * Create the administrator before they run.
+         */
+        $userID = rand( 1, 99 );
+        $user = new User;
+        $user->id = $userID;
+        $user->username = $fields[ 'admin_username' ];
+        $user->password = Hash::make( $fields[ 'password' ] );
+        $user->email = $fields[ 'admin_email' ];
+        $user->author_id = $userID;
+        $user->active = true; // first user active by default;
+        $user->save();
+        $user->assignRole( 'admin' );
+
+        /**
+         * The user model creates an attribute row on save. Keep the
+         * requested language on that row instead of inserting a second one.
+         */
+        app( UsersService::class )->createAttribute( $user );
+
+        $attribute = $user->attribute()->first();
+
+        if ( $attribute instanceof UserAttribute ) {
+            $attribute->language = $fields[ 'language' ] ?? 'en';
+            $attribute->save();
+        }
+
+        /**
+         * Run update migrations for real. Marking them executed without
+         * running them left fresh installs missing columns and permissions
+         * that an upgraded database already has (register use, payment
+         * reference, cart permissions).
          */
         ns()->update
             ->getMigrations(
                 directories: [ 'update' ],
                 ignoreMigrations: true
             )
+            ->sort()
+            ->values()
             ->each( function ( $file ) {
-                ns()->update->assumeExecuted( $file );
+                ns()->update->executeMigrationFromFileName( $file );
             } );
 
         /**
@@ -217,24 +258,6 @@ class SetupService
          */
         ns()->registerGatePermissions();
 
-        $userID = rand( 1, 99 );
-        $user = new User;
-        $user->id = $userID;
-        $user->username = $fields[ 'admin_username' ];
-        $user->password = Hash::make( $fields[ 'password' ] );
-        $user->email = $fields[ 'admin_email' ];
-        $user->author_id = $userID;
-        $user->active = true; // first user active by default;
-        $user->save();
-        $user->assignRole( 'admin' );
-
-        /**
-         * define default user language
-         */
-        $user->attribute()->create( [
-            'language' => $fields[ 'language' ] ?? 'en',
-        ] );
-
         UserAfterActivationSuccessfulEvent::dispatch( $user );
 
         $this->createDefaultPayment( $user );
@@ -245,10 +268,62 @@ class SetupService
         $this->options->set( 'ns_store_language', $configuredLanguage );
         $this->options->set( 'ns_media_library_layout', 'modern' );
 
+        $storeName = $fields[ 'ns_store_name' ] ?? $fields[ 'store_name' ] ?? null;
+
+        if ( is_string( $storeName ) && $storeName !== '' ) {
+            $this->options->set( 'ns_store_name', $storeName );
+        }
+
+        $walkIn = $this->ensureWalkInCustomer( $user );
+
+        if ( in_array( $this->options->get( 'ns_customers_default' ), [ null, false, '', 'no' ], true ) ) {
+            $this->options->set( 'ns_customers_default', $walkIn->id );
+        }
+
+        if ( in_array( $this->options->get( 'ns_customers_default_group' ), [ null, false, '', 'no' ], true ) ) {
+            $this->options->set( 'ns_customers_default_group', $walkIn->group_id );
+        }
+
         return [
             'status' => 'success',
             'message' => __( 'ZashPOS has been successfully installed.' ),
         ];
+    }
+
+    /**
+     * The POS attributes a sale to ns_customers_default when nobody
+     * picks a customer. A fresh install needs a nameless walk-in record
+     * for that, separate from any sample customer.
+     */
+    public function ensureWalkInCustomer( User $author ): Customer
+    {
+        $group = CustomerGroup::query()->where( 'name', 'Walk-in' )->first() ?? new CustomerGroup;
+        $group->name = 'Walk-in';
+        $group->description = $group->description ?: 'Customers who are not registered.';
+        $group->author_id = $group->author_id ?: $author->id;
+        $group->save();
+
+        $customer = Customer::withoutGlobalScopes()->where( 'email', self::WALK_IN_EMAIL )->first()
+            ?? Customer::withoutGlobalScopes()->where( 'username', 'walkin' )->first()
+            ?? new Customer;
+
+        $customer->username = $customer->username ?: 'walkin';
+        $customer->first_name = 'Walk-in';
+        $customer->last_name = 'Customer';
+        $customer->email = self::WALK_IN_EMAIL;
+        $customer->password = $customer->password ?: Hash::make( Str::random( 32 ) );
+        $customer->active = true;
+        $customer->group_id = $group->id;
+        $customer->author_id = $customer->author_id ?: $author->id;
+        $customer->save();
+
+        $user = User::query()->find( $customer->id );
+
+        if ( $user instanceof User ) {
+            $user->assignRole( Role::STORECUSTOMER );
+        }
+
+        return $customer->fresh() ?? $customer;
     }
 
     public function createDefaultAccounting()
@@ -269,6 +344,7 @@ class SetupService
         $cashPaymentType = new PaymentType;
         $cashPaymentType->label = __( 'Cash' );
         $cashPaymentType->identifier = 'cash-payment';
+        $cashPaymentType->priority = 0;
         $cashPaymentType->readonly = true;
         $cashPaymentType->author_id = $user->id;
         $cashPaymentType->save();
@@ -276,6 +352,7 @@ class SetupService
         $bankPaymentType = new PaymentType;
         $bankPaymentType->label = __( 'Bank Payment' );
         $bankPaymentType->identifier = 'bank-payment';
+        $bankPaymentType->priority = 1;
         $bankPaymentType->readonly = true;
         $bankPaymentType->author_id = $user->id;
         $bankPaymentType->save();
@@ -283,19 +360,57 @@ class SetupService
         $customerAccountType = new PaymentType;
         $customerAccountType->label = __( 'Customer Account' );
         $customerAccountType->identifier = 'account-payment';
+        $customerAccountType->priority = 2;
         $customerAccountType->readonly = true;
         $customerAccountType->author_id = $user->id;
         $customerAccountType->save();
 
-        if ( ! PaymentType::query()->where( 'identifier', 'card-standalone-pdq' )->exists() ) {
+        $cardStandalone = PaymentType::query()->where( 'identifier', 'card-standalone-pdq' )->first();
+
+        if ( ! $cardStandalone instanceof PaymentType ) {
             $cardStandalone = new PaymentType;
             $cardStandalone->label = __( 'Card – standalone PDQ' );
             $cardStandalone->identifier = 'card-standalone-pdq';
             $cardStandalone->active = true;
             $cardStandalone->readonly = true;
             $cardStandalone->author_id = $user->id;
+            $cardStandalone->priority = 10;
+            $cardStandalone->save();
+        } elseif ( (int) $cardStandalone->priority === 0 ) {
+            /**
+             * The update migration inserts this row before cash exists.
+             * Priority 0 would sort it first. Leave a priority a store
+             * already chose (anything other than the default 0) alone.
+             */
+            $cardStandalone->priority = 10;
             $cardStandalone->save();
         }
+    }
+
+    /**
+     * SQLite only needs the database file. MySQL still needs host, name,
+     * username and password (an empty password is allowed).
+     */
+    public static function missingDatabaseEnvironmentMessage(
+        ?string $connection,
+        ?string $database,
+        ?string $host,
+        ?string $username,
+        ?string $password,
+    ): ?string {
+        if ( $connection === 'sqlite' ) {
+            if ( $database === null || $database === '' ) {
+                return __( 'SQLite requires DB_DATABASE to be set to the database file path.' );
+            }
+
+            return null;
+        }
+
+        if ( $host === null || $database === null || $username === null || $password === null ) {
+            return __( 'One or more database environment variables are missing.' );
+        }
+
+        return null;
     }
 
     public function testDBConnexion()

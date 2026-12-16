@@ -13,6 +13,25 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
+ * API and MCP clients must receive 401 even when APP_DEBUG is on and the
+ * request has no Accept: application/json header. A redirect needs a session
+ * those routes do not start.
+ */
+$exceptions->shouldRenderJsonWhen( function ( Request $request ) {
+    return $request->is( 'api/*' ) || $request->is( 'mcp/*' ) || $request->expectsJson() || ! $request->hasSession();
+} );
+
+$exceptions->render( function ( AuthenticationException $exception, Request $request ) {
+    if ( $request->is( 'api/*' ) || $request->is( 'mcp/*' ) || $request->expectsJson() || ! $request->hasSession() ) {
+        return response()->json( [
+            'message' => $exception->getMessage() ?: __( 'Unauthenticated.' ),
+        ], 401 );
+    }
+
+    return redirect()->guest( ns()->route( 'ns.login' ) );
+} );
+
+/**
  * If the App Debug is enabled, we should
  * let the app handle the exceptions itself.
  */
@@ -23,14 +42,6 @@ if ( env( 'APP_DEBUG' ) ) {
 /**
  * @var Exceptions $exceptions
  */
-$exceptions->render( function ( AuthenticationException $exception, Request $request ) {
-    if ( $request->expectsJson() ) {
-        return response()->json( [ 'message' => $exception->getMessage() ], 401 );
-    } else {
-        return redirect()->guest( ns()->route( 'ns.login' ) );
-    }
-} );
-
 /**
  * A list of the inputs that are never flashed for validation exceptions.
  */

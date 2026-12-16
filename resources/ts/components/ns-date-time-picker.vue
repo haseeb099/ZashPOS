@@ -63,12 +63,10 @@ export default {
         }
     },
     mounted() {
-        let currentMoment = moment( this.field.value );
+        const currentMoment = moment( this.field?.value );
 
-        if ( currentMoment.isValid() ) {
+        if ( this.field && currentMoment.isValid() && ! [ null, '', undefined ].includes( this.field.value ) ) {
             this.setDate( currentMoment.format( 'YYYY-MM-DD HH:mm:ss' ) );
-        } else {
-            this.setDate( moment( ns.date.current ).format( 'YYYY-MM-DD HH:mm:ss' ) );
         }
     },
     methods: {

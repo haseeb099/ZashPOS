@@ -176,8 +176,17 @@ class ResetService
             DB::statement( 'VACUUM' );
         }
 
-        Artisan::call( 'key:generate', [ '--force' => true ] );
-        Artisan::call( 'ns:cookie generate' );
+        /**
+         * Regenerating these rewrites the live .env. Keep an application
+         * key and session cookie that are already set.
+         */
+        if ( ! is_string( env( 'APP_KEY' ) ) || env( 'APP_KEY' ) === '' ) {
+            Artisan::call( 'key:generate', [ '--force' => true ] );
+        }
+
+        if ( ! ns()->envEditor->hasFilled( 'SESSION_COOKIE' ) ) {
+            Artisan::call( 'ns:cookie generate' );
+        }
 
         exec( 'rm -rf public/storage' );
 

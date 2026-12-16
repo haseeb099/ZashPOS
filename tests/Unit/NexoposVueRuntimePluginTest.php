@@ -78,8 +78,15 @@ class NexoposVueRuntimePluginTest extends TestCase
     #[Test]
     public function reference_modules_use_shared_module_vite_config(): void
     {
-        $appointmentVite = file_get_contents( base_path( 'modules/NsAppointments/vite.config.js' ) );
-        $cloudVite = file_get_contents( base_path( 'modules/CloudDeployer/vite.config.js' ) );
+        $appointmentPath = base_path( 'modules/NsAppointments/vite.config.js' );
+        $cloudPath = base_path( 'modules/CloudDeployer/vite.config.js' );
+
+        if ( ! is_file( $appointmentPath ) || ! is_file( $cloudPath ) ) {
+            $this->markTestSkipped( 'Reference modules NsAppointments and CloudDeployer are not in this checkout.' );
+        }
+
+        $appointmentVite = file_get_contents( $appointmentPath );
+        $cloudVite = file_get_contents( $cloudPath );
 
         $this->assertNotFalse( $appointmentVite );
         $this->assertNotFalse( $cloudVite );

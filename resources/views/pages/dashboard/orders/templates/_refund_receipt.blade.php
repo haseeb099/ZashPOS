@@ -10,6 +10,24 @@ $ordersService  =   app()->make( OrdersService::class );
         <div class="flex items-center justify-center">
             <h3 class="text-3xl font-bold">{{ ns()->option->get( 'ns_store_name' ) }}</h3>
         </div>
+        @php
+            $storeAddress = trim( (string) ( ns()->option->get( 'ns_store_address' ) ?: '' ) );
+            $storeCity = trim( (string) ( ns()->option->get( 'ns_store_city' ) ?: '' ) );
+        @endphp
+        <div class="px-2 pt-2 text-center text-sm text-black">
+            @if ( $storeAddress !== '' )
+            <div>{{ $storeAddress }}</div>
+            @endif
+            @if ( $storeCity !== '' )
+            <div>{{ $storeCity }}</div>
+            @endif
+            <div>{{ __( 'Order' ) }}: {{ $refund->order->code }}</div>
+            <div>{{ __( 'Date' ) }}: {{ ns()->date->getFormatted( $refund->order->created_at ) }}</div>
+            <div>{{ __( 'Customer' ) }}: {{ trim( ( $refund->order->customer->first_name ?? '' ) . ' ' . ( $refund->order->customer->last_name ?? '' ) ) }}</div>
+            @if ( (float) $refund->tax_value > 0 )
+            <div>{{ __( 'Tax' ) }}: {{ ns()->currency->define( $refund->tax_value ) }}</div>
+            @endif
+        </div>
         <div class="p-2 border-b border-gray-700">
             <div class="flex flex-wrap -mx-2 text-sm">
                 <div class="px-2 w-1/2">
@@ -41,21 +59,31 @@ $ordersService  =   app()->make( OrdersService::class );
                             <span class="text-xs text-gray-600">{{ $product->unit->name }}</span>
                             @endif — <span class="text-xs text-gray-600">{{ __( 'Condition:' ) }} {{ $ordersService->getRefundedOrderProductLabel( $product->condition ) }}
                         </td>
-                        <td class="p-2 border-b border-gray-800 text-right">{{ Currency::raw( $product->total_price - $product->tax_value ) }}</td>
+                        <td class="p-2 border-b border-gray-800 text-right">{{ ns()->currency->define( $product->total_price ) }}</td>
                     </tr>
                     @endforeach
                 </tbody>
                 <tbody>
-                    @if ( $refund->tax_value > 0 )
+                    @php
+                        $refundMerchandise = (float) $products->sum( fn( $product ) => (float) $product->total_price );
+                        $refundTax = (float) $refund->tax_value;
+                        $refundShipping = (float) $refund->shipping;
+                        $refundIsExclusive = ( $refund->order->tax_type ?? null ) === 'exclusive';
+                        $refundAdjustments = round(
+                            $refundMerchandise + ( $refundIsExclusive ? $refundTax : 0 ) + $refundShipping - (float) $refund->total,
+                            (int) ns()->option->get( 'ns_currency_precision', 2 )
+                        );
+                    @endphp
+                    @if ( $refundAdjustments > 0 )
                     <tr>
-                        <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Sub Total' ) }}</td>
-                        <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( 
-                            $products->map( fn( $product ) => Currency::raw( $product->total_price - $product->tax_value ) )->sum()
-                        ) }}</td>
+                        <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Discount' ) }}</td>
+                        <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $refundAdjustments ) }}</td>
                     </tr>
+                    @endif
+                    @if ( $refundTax > 0 )
                     <tr>
                         <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Tax' ) }}</td>
-                        <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $refund->tax_value ) }}</td>
+                        <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $refundTax ) }}</td>
                     </tr>
                     @endif
                     <tr>

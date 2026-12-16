@@ -35,14 +35,14 @@ class WidgetServiceTest extends TestCase
             ->withArgs( function ( array $widgets, $storedUser ) use ( $user ): bool {
                 $this->assertSame( $user, $storedUser );
                 $this->assertSame( [
-                    'nsIncompleteSaleCardWidget',
-                    'nsExpenseCardWidget',
-                    'nsSaleCardWidget',
                     'nsOrdersChart',
                     'nsBestCustomers',
                     'nsOrdersSummary',
                     'nsBestCashiers',
                     'nsProfileWidget',
+                    'nsIncompleteSaleCardWidget',
+                    'nsExpenseCardWidget',
+                    'nsSaleCardWidget',
                 ], array_column( $widgets, 'component-name' ) );
                 $this->assertSame( array_fill( 0, 8, null ), array_column( $widgets, 'layout' ) );
 
@@ -78,14 +78,14 @@ class WidgetServiceTest extends TestCase
         ] );
 
         $this->assertSame( [
-            IncompleteSaleCardWidget::class,
-            ExpenseCardWidget::class,
-            SaleCardWidget::class,
             OrdersChartWidget::class,
             BestCustomersWidget::class,
             OrdersSummaryWidget::class,
             BestCashiersWidget::class,
             ProfileWidget::class,
+            IncompleteSaleCardWidget::class,
+            ExpenseCardWidget::class,
+            SaleCardWidget::class,
             $moduleWidget,
             MyNexoPosWidget::class,
         ], $orderedWidgets );

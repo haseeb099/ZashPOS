@@ -153,6 +153,7 @@ export default {
 				product_type: result.product.product_type,
 				rate: result.product.rate,
 				tax_group_id: result.product.tax_group_id,
+				tax_group: result.product.tax_group,
 				tax_type: result.product.tax_type,
 				unit_id: result.unit.id,
 				unit_price: result.unitQuantity.sale_price,

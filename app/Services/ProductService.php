@@ -2324,7 +2324,8 @@ class ProductService
         $prefixLength = strlen( $prefix );
         $productCodeLength = (int) ns()->option->get( 'ns_scale_barcode_product_length', 5 );
         $valueLength = (int) ns()->option->get( 'ns_scale_barcode_value_length', 5 );
-        $expectedLength = $prefixLength + $productCodeLength + $valueLength + 1; // +1 for check digit
+        // Sample barcodes are 13 digits: prefix + product + value + 2 trailing digits.
+        $expectedLength = $prefixLength + $productCodeLength + $valueLength + 2;
 
         if ( strlen( $barcode ) !== $expectedLength ) {
             return false;
@@ -2384,6 +2385,54 @@ class ProductService
             'type' => $type,
             'original_barcode' => $barcode,
         ];
+    }
+
+    /**
+     * Build a scale barcode: prefix, product code, encoded value, and two trailing digits.
+     */
+    public function generateScaleBarcode( string $productCode, float $value ): string
+    {
+        $prefix = (string) ns()->option->get( 'ns_scale_barcode_prefix', '2' );
+        $productCodeLength = (int) ns()->option->get( 'ns_scale_barcode_product_length', 5 );
+        $valueLength = (int) ns()->option->get( 'ns_scale_barcode_value_length', 5 );
+        $type = (string) ns()->option->get( 'ns_scale_barcode_type', 'weight' );
+
+        $code = str_pad( substr( $productCode, -$productCodeLength ), $productCodeLength, '0', STR_PAD_LEFT );
+        $raw = $type === 'weight'
+            ? (int) round( $value * 1000 )
+            : (int) round( $value * 100 );
+        $valuePart = str_pad( (string) $raw, $valueLength, '0', STR_PAD_LEFT );
+
+        return $prefix . $code . $valuePart . '00';
+    }
+
+    /**
+     * @return array{enabled: bool, prefix: string, product_code_length: int, value_length: int, type: string, expected_length: int}
+     */
+    public function getConfiguration(): array
+    {
+        $prefix = (string) ns()->option->get( 'ns_scale_barcode_prefix', '2' );
+        $productCodeLength = (int) ns()->option->get( 'ns_scale_barcode_product_length', 5 );
+        $valueLength = (int) ns()->option->get( 'ns_scale_barcode_value_length', 5 );
+
+        return [
+            'enabled' => $this->isScaleBarcodeEnabled(),
+            'prefix' => $prefix,
+            'product_code_length' => $productCodeLength,
+            'value_length' => $valueLength,
+            'type' => (string) ns()->option->get( 'ns_scale_barcode_type', 'weight' ),
+            'expected_length' => strlen( $prefix ) + $productCodeLength + $valueLength + 2,
+        ];
+    }
+
+    public function extractProductCode( string $barcode ): string
+    {
+        return $this->parseScaleBarcode( $barcode )['product_code'];
+    }
+
+    public function extractValue( string $barcode ): float
+    {
+        return (float) $this->parseScaleBarcode( $barcode )['value'];
     }
 
     /**

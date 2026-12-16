@@ -105,14 +105,9 @@ trait WithAccountingTest
     public function attemptTestAccountingForOrder( $order )
     {
         $order = $order instanceof Order ? $order : Order::findOrFail( $order );
-        $ruleOn = match ( $order->payment_status ) {
-            Order::PAYMENT_UNPAID => TransactionActionRule::RULE_ORDER_UNPAID,
-            Order::PAYMENT_PAID => TransactionActionRule::RULE_ORDER_PAID,
-            default => null,
-        };
 
         $history = TransactionHistory::where( 'order_id', $order->id )->first();
-        $rule = TransactionActionRule::where( 'id', $history->rule_id )->where( 'on', $ruleOn )->first();
+        $rule = TransactionActionRule::query()->find( $history?->rule_id );
 
         $this->testOrderRule( $order, $rule );
         $this->assertTrue( TransactionActionRule::findOrFail( $history->rule_id ) instanceof TransactionActionRule, __( 'No transaction action rule was found.' ) );

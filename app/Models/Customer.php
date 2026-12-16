@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Classes\Model as ClassesModel;
 use App\Events\CustomerModelBootedEvent;
+use App\Services\UsersService;
 use App\Traits\NsCustomerAddress;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -68,6 +69,10 @@ class Customer extends UserScope
                     ->whereIn( 'role_id', $administratorRoleIds ) );
 
             CustomerModelBootedEvent::dispatch( $builder );
+        } );
+
+        static::created( function ( Customer $customer ): void {
+            app( UsersService::class )->createAttribute( $customer );
         } );
     }
 

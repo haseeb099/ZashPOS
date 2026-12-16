@@ -219,8 +219,8 @@ class OrdersController extends DashboardController
                 } ),
             'options' => Hook::filter( 'ns-pos-options', [
                 'ns_pos_printing_document' => ns()->option->get( 'ns_pos_printing_document', 'receipt' ),
-                'ns_orders_allow_partial' => ns()->option->get( 'ns_orders_allow_partial', 'no' ),
-                'ns_orders_allow_unpaid' => ns()->option->get( 'ns_orders_allow_unpaid' ),
+                'ns_orders_allow_partial' => ns()->option->get( 'ns_orders_allow_partial', 'yes' ),
+                'ns_orders_allow_unpaid' => ns()->option->get( 'ns_orders_allow_unpaid', 'yes' ),
                 'ns_pos_order_types' => ns()->option->get( 'ns_pos_order_types', [] ),
                 'ns_pos_order_sms' => ns()->option->get( 'ns_pos_order_sms', 'no' ),
                 'ns_pos_sound_enabled' => ns()->option->get( 'ns_pos_sound_enabled', 'yes' ),
@@ -318,6 +318,8 @@ class OrdersController extends DashboardController
         $order->load( 'user' );
         $order->load( 'settings' );
         $order->load( 'tax_group' );
+        $order->load( 'refunds' );
+        $order->load( 'taxes' );
 
         return View::make( 'pages.dashboard.orders.templates.receipt', [
             'order' => $order,

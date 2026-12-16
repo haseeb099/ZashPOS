@@ -593,7 +593,7 @@ class MarketplaceService
 
     public function clearConnection(): void
     {
-        foreach ([
+        foreach ( [
             'mynexopos_access_token',
             'mynexopos_refresh_token',
             'mynexopos_token_type',

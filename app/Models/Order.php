@@ -94,6 +94,19 @@ class Order extends NsModel
 
     const PAYMENT_PARTIALLY_DUE = 'partially_due';
 
+    /**
+     * Sales, stock, profit and payment reports include these statuses.
+     * Refunded orders contribute their remaining total (often zero), which nets the refund.
+     *
+     * @var array<int, string>
+     */
+    const REPORTABLE_STATUSES = [
+        self::PAYMENT_PAID,
+        self::PAYMENT_PARTIALLY,
+        self::PAYMENT_PARTIALLY_REFUNDED,
+        self::PAYMENT_REFUNDED,
+    ];
+
     const PROCESSING_PENDING = 'pending';
 
     const PROCESSING_ONGOING = 'ongoing';
@@ -235,6 +248,11 @@ class Order extends NsModel
     public function scopePaid( Builder $query )
     {
         return $query->where( 'payment_status', self::PAYMENT_PAID );
+    }
+
+    public function scopeReportable( Builder $query )
+    {
+        return $query->whereIn( 'payment_status', self::REPORTABLE_STATUSES );
     }
 
     public function scopeRefunded( Builder $query )

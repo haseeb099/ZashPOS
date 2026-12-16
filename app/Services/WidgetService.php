@@ -27,14 +27,14 @@ class WidgetService
      * @var array<int, class-string<WidgetService>>
      */
     protected const DEFAULT_WIDGET_ORDER = [
-        IncompleteSaleCardWidget::class,
-        ExpenseCardWidget::class,
-        SaleCardWidget::class,
         OrdersChartWidget::class,
         BestCustomersWidget::class,
         OrdersSummaryWidget::class,
         BestCashiersWidget::class,
         ProfileWidget::class,
+        IncompleteSaleCardWidget::class,
+        ExpenseCardWidget::class,
+        SaleCardWidget::class,
     ];
 
     /**

@@ -791,23 +791,8 @@ class CustomerService
          * @todo Well we're doing this because we don't yet have a proper time picker. As we're using a date time picker
          * we're extracting the hours from it :(.
          */
-        $hourStarts = ! empty( $coupon->valid_hours_start ) ? Carbon::parse( $coupon->valid_hours_start ) : null;
-        $hoursEnds = ! empty( $coupon->valid_hours_end ) ? Carbon::parse( $coupon->valid_hours_end ) : null;
-
-        if (
-            $hourStarts !== null &&
-            $hoursEnds !== null ) {
-            $todayStartDate = ns()->date->setTimeFrom( $hourStarts );
-            $todayEndDate = ns()->date->setTimeFrom( $hoursEnds );
-
-            if (
-                ns()->date->between(
-                    date1: $todayStartDate,
-                    date2: $todayEndDate
-                )
-            ) {
-                throw new NotAllowedException( sprintf( __( 'Unable to use the coupon %s at this moment.' ), $coupon->name ) );
-            }
+        if ( ! $this->couponIsWithinDailyWindow( $coupon, Carbon::now( ns()->date->timezone ?? config( 'app.timezone' ) ) ) ) {
+            throw new NotAllowedException( sprintf( __( 'Unable to use the coupon %s at this moment.' ), $coupon->name ) );
         }
 
         /**
@@ -833,6 +818,30 @@ class CustomerService
         }
 
         return $coupon;
+    }
+
+    /**
+     * Empty hour fields mean the coupon can be used all day.
+     * Both fields set means the current time of day must fall inside that window.
+     * Copies are used so the shared date service is not mutated.
+     */
+    public function couponIsWithinDailyWindow( Coupon $coupon, Carbon $now ): bool
+    {
+        if ( empty( $coupon->valid_hours_start ) || empty( $coupon->valid_hours_end ) ) {
+            return true;
+        }
+
+        $startClock = Carbon::parse( $coupon->valid_hours_start );
+        $endClock = Carbon::parse( $coupon->valid_hours_end );
+        $start = $now->copy()->setTime( $startClock->hour, $startClock->minute, $startClock->second );
+        $end = $now->copy()->setTime( $endClock->hour, $endClock->minute, $endClock->second );
+        $current = $now->copy();
+
+        if ( $end->greaterThanOrEqualTo( $start ) ) {
+            return $current->betweenIncluded( $start, $end );
+        }
+
+        return $current->greaterThanOrEqualTo( $start ) || $current->lessThanOrEqualTo( $end );
     }
 
     private function checkCouponProductEligibility( Coupon $coupon, array $fields ): void

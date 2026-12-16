@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Option;
 use App\Models\PaymentType;
+use App\Models\Role;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -29,6 +30,7 @@ class Options
     public function setDefault( array $options = [] ): void
     {
         Option::truncate();
+        $this->rawOptions = [];
 
         $defaultOptions = [
             'ns_registration_enabled' => 'no',
@@ -36,12 +38,37 @@ class Options
             'ns_pos_allow_decimal_quantities' => 'yes',
             'ns_pos_quick_product' => 'yes',
             'ns_pos_show_quantity' => 'yes',
+            'ns_currency_symbol' => '$',
+            'ns_currency_iso' => 'USD',
+            'ns_currency_position' => 'before',
+            'ns_currency_prefered' => 'symbol',
+            'ns_currency_thousand_separator' => ',',
+            'ns_currency_decimal_separator' => '.',
             'ns_currency_precision' => 2,
             'ns_pos_hide_empty_categories' => 'yes',
             'ns_pos_unit_price_editable' => 'yes',
+            'ns_pos_vat' => 'products_vat',
+            'ns_pos_tax_type' => 'exclusive',
+            'ns_pos_prefered_price' => 'net_prices',
+            /**
+             * Unpaid is yes so dine-in can send an order to the kitchen before payment.
+             * Partial is yes because the POS treats a zero-payment submit as a partial
+             * order and blocks it when this flag is "no". A store that wants full
+             * payment only can set both to no.
+             */
+            'ns_orders_allow_unpaid' => 'yes',
+            'ns_orders_allow_partial' => 'yes',
+            'ns_pos_action_permission_enabled' => 'no',
             'ns_pos_order_types' => [ 'takeaway', 'delivery' ],
             'ns_pos_registers_default_change_payment_type' => PaymentType::where( 'identifier', 'cash-payment' )->first()?->id ?? 1,
         ];
+
+        $registrationRoleId = Role::namespace( Role::USER )?->id
+            ?? Role::namespace( Role::STORECUSTOMER )?->id;
+
+        if ( $registrationRoleId ) {
+            $defaultOptions['ns_registration_role'] = $registrationRoleId;
+        }
 
         $options = array_merge( $defaultOptions, $options );
 

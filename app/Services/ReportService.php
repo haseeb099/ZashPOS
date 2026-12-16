@@ -11,6 +11,7 @@ use App\Models\CustomerAccountHistory;
 use App\Models\DashboardDay;
 use App\Models\DashboardMonth;
 use App\Models\Order;
+use App\Models\OrderRefund;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductHistory;
@@ -154,7 +155,7 @@ class ReportService
     {
         $timeRangeTaxes = Order::from( $this->dayStarts )
             ->to( $this->dayEnds )
-            ->paymentStatus( 'paid' )
+            ->reportable()
             ->sum( 'tax_value' );
 
         $todayReport->day_taxes = $timeRangeTaxes;
@@ -282,7 +283,7 @@ class ReportService
     {
         $totalPaid = Order::from( $this->dayStarts )
             ->to( $this->dayEnds )
-            ->paymentStatus( 'paid' )
+            ->reportable()
             ->sum( 'total' );
 
         $todayReport->day_paid_orders = $totalPaid;
@@ -299,7 +300,7 @@ class ReportService
     {
         $totalPaidOrders = Order::from( $this->dayStarts )
             ->to( $this->dayEnds )
-            ->paymentStatus( 'paid' )
+            ->reportable()
             ->count();
 
         $todayReport->day_paid_orders_count = $totalPaidOrders;
@@ -344,7 +345,7 @@ class ReportService
     {
         $totalDiscount = Order::from( $this->dayStarts )
             ->to( $this->dayEnds )
-            ->paymentStatus( 'paid' )
+            ->reportable()
             ->sum( 'discount' );
 
         $todayReport->day_discounts = $totalDiscount;
@@ -578,7 +579,7 @@ class ReportService
                 ->join( $orderTable, $orderTable . '.id', '=', $orderProductTable . '.order_id' )
                 ->where( $orderTable . '.created_at', '>=', $report[ 'startDate' ] )
                 ->where( $orderTable . '.created_at', '<=', $report[ 'endDate' ] )
-                ->whereIn( $orderTable . '.payment_status', [ Order::PAYMENT_PAID ] )
+                ->whereIn( $orderTable . '.payment_status', Order::REPORTABLE_STATUSES )
                 ->get()
                 ->map( function ( $product ) {
                     $product->difference = 0;
@@ -683,7 +684,7 @@ class ReportService
      */
     public function getProductsReports( string $start, string $end, $user_id = null, $categories_id = null ): array
     {
-        $request = Order::paymentStatus( Order::PAYMENT_PAID )
+        $request = Order::reportable()
             ->from( $start )
             ->to( $end );
 
@@ -733,7 +734,7 @@ class ReportService
 
     public function getCategoryReports( $start, $end, $orderAttribute = 'name', $orderDirection = 'desc', $user_id = null, $categories_id = [] )
     {
-        $request = Order::paymentStatus( Order::PAYMENT_PAID )
+        $request = Order::reportable()
             ->from( $start )
             ->to( $end );
 
@@ -865,14 +866,15 @@ class ReportService
                 ->where( 'author_id', $cashier )
                 ->sum( 'total' );
 
-            $totalRefundsAmount = Order::refunded()
-                ->where( 'author_id', $cashier )
-                ->sum( 'total' );
+            $totalRefundsAmount = OrderRefund::whereHas( 'order', function ( $query ) use ( $cashier ) {
+                $query->where( 'author_id', $cashier );
+            } )->sum( 'total' );
 
-            $todayRefunds = Order::refunded()
-                ->where( 'created_at', '>=', $startDate )
+            $todayRefunds = OrderRefund::where( 'created_at', '>=', $startDate )
                 ->where( 'created_at', '<=', $endDate )
-                ->where( 'author_id', $cashier )
+                ->whereHas( 'order', function ( $query ) use ( $cashier ) {
+                    $query->where( 'author_id', $cashier );
+                } )
                 ->sum( 'total' );
 
             $totalCustomers = Customer::where( 'author_id', $cashier )
@@ -955,11 +957,47 @@ class ReportService
     }
 
     /**
-     * @param  int   $year
      * @return array $response
      */
+    /**
+     * Rebuild dashboard days for every date that has orders, then roll those days into months.
+     * Opening the annual report calls this so the year is not stuck at zeros until a manual job.
+     */
+    public function rebuildYearFromOrders( int $year ): void
+    {
+        $start = Carbon::create( $year, 1, 1 )->startOfDay();
+        $end = Carbon::create( $year, 12, 31 )->endOfDay();
+
+        $days = Order::query()
+            ->whereBetween( 'created_at', [ $start->toDateTimeString(), $end->toDateTimeString() ] )
+            ->selectRaw( 'DATE(created_at) as sold_on' )
+            ->distinct()
+            ->pluck( 'sold_on' );
+
+        $months = [];
+
+        foreach ( $days as $day ) {
+            if ( empty( $day ) ) {
+                continue;
+            }
+
+            $date = Carbon::parse( $day );
+            $this->computeDayReport(
+                $date->copy()->startOfDay()->toDateTimeString(),
+                $date->copy()->endOfDay()->toDateTimeString()
+            );
+            $months[ $date->format( 'Y-m' ) ] = $date->copy()->startOfMonth();
+        }
+
+        foreach ( $months as $month ) {
+            $this->computeDashboardMonth( $month );
+        }
+    }
+
     public function computeYearReport( $year )
     {
+        $this->rebuildYearFromOrders( (int) $year );
+
         $date = ns()->date->copy();
         $date->year = $year;
         $startOfYear = $date->copy()->startOfYear();

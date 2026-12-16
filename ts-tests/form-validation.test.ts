@@ -1,6 +1,7 @@
-import {describe, expect, test} from '@jest/globals';
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
 
-import FormValidation from "../resources/ts/libraries/form-validation";
+import FormValidation from '../resources/ts/libraries/form-validation.ts';
 
 describe( 'Tests Form Validation Class', () => {
     test( 'Invalid Field Check', () => {
@@ -13,7 +14,7 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( false );
+        assert.equal( validation.validateFields( fields ), false );
     });
 
     test( 'Valid Field Check', () => {
@@ -26,7 +27,7 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( true );
+        assert.equal( validation.validateFields( fields ), true );
     })
 
     test( 'Valid Min Length Check', () => {
@@ -39,7 +40,7 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( true );
+        assert.equal( validation.validateFields( fields ), true );
     })
 
     test( 'Invalid Min Length Check', () => {
@@ -52,7 +53,7 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( false );
+        assert.equal( validation.validateFields( fields ), false );
     })
 
     test( 'Valid Max Length Check', () => {
@@ -65,7 +66,7 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( true );
+        assert.equal( validation.validateFields( fields ), true );
     })
 
     test( 'Invalid Max Length Check', () => {
@@ -78,7 +79,7 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( false );
+        assert.equal( validation.validateFields( fields ), false );
     })
 
     test( 'Valid Email Check', () => {
@@ -91,7 +92,7 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( true );
+        assert.equal( validation.validateFields( fields ), true );
     })
 
     test( 'Invalid Email Check', () => {
@@ -104,7 +105,7 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( false );
+        assert.equal( validation.validateFields( fields ), false );
     })
 
     test( 'Valid Same Check', () => {
@@ -122,7 +123,7 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( true );
+        assert.equal( validation.validateFields( fields ), true );
     })
 
     test( 'Invalid Same Check', () => {
@@ -140,7 +141,7 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( false );
+        assert.equal( validation.validateFields( fields ), false );
     })
 
     test( 'Valid Different Check', () => {
@@ -158,7 +159,7 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( true );
+        assert.equal( validation.validateFields( fields ), true );
     })
 
     test( 'Invalid Different Check', () => {
@@ -176,6 +177,6 @@ describe( 'Tests Form Validation Class', () => {
 
         const validation    =   new FormValidation;
 
-        expect( validation.validateFields( fields ) ).toBe( false );
+        assert.equal( validation.validateFields( fields ), false );
     })
 });

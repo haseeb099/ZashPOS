@@ -5,36 +5,32 @@ namespace Database\Seeders;
 use App\Models\Provider;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class FirstExampleProviderSeeder extends Seeder
 {
     /**
      * Run the database seeds.
-     *
-     * @return void
      */
-    public function run()
+    public function run(): void
     {
-        $author = User::get()->map( fn( $user ) => $user->id )
-            ->shuffle()
-            ->first();
+        $author = User::query()->orderBy( 'id' )->value( 'id' );
 
-        $provider = new Provider;
-        $provider->name = 'John Provider';
-        $provider->email = 'john@nexopos.com';
-        $provider->author_id = $author;
-        $provider->save();
+        if ( $author === null ) {
+            throw new RuntimeException( 'FirstExampleProviderSeeder requires at least one user.' );
+        }
 
-        $provider = new Provider;
-        $provider->name = 'Mario Provider';
-        $provider->email = 'mario@nexopos.com';
-        $provider->author_id = $author;
-        $provider->save();
-
-        $provider = new Provider;
-        $provider->name = 'Nate Provider';
-        $provider->email = 'nate@nexopos.com';
-        $provider->author_id = $author;
-        $provider->save();
+        foreach ( [
+            [ 'John', 'Provider', 'john@nexopos.com' ],
+            [ 'Mario', 'Provider', 'mario@nexopos.com' ],
+            [ 'Nate', 'Provider', 'nate@nexopos.com' ],
+        ] as [ $firstName, $lastName, $email ] ) {
+            $provider = Provider::query()->firstOrNew( [ 'email' => $email ] );
+            $provider->first_name = $firstName;
+            $provider->last_name = $lastName;
+            $provider->email = $email;
+            $provider->author_id = $provider->author_id ?: $author;
+            $provider->save();
+        }
     }
 }

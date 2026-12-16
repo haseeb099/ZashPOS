@@ -3,7 +3,6 @@
 namespace Tests\Traits;
 
 use App\Classes\Currency;
-use App\Exceptions\NotAllowedException;
 use App\Models\Coupon;
 use App\Models\Customer;
 use App\Models\CustomerAccountHistory;
@@ -111,16 +110,18 @@ trait WithOrderTest
          */
         ns()->option->set( 'ns_pos_registers_enabled', 'yes' );
 
-        RegisterHistory::truncate();
-
-        Register::where( 'id', '>', 0 )->update( [
-            'balance' => 0,
-        ] );
-
         /**
+         * A leftover register may still be open for another cashier.
+         * This order uses a new closed register opened by the signed-in user.
+         *
          * @var Register
          */
-        $cashRegister = Register::first();
+        $cashRegister = new Register;
+        $cashRegister->name = 'Order register ' . uniqid();
+        $cashRegister->status = Register::STATUS_CLOSED;
+        $cashRegister->author_id = Auth::id();
+        $cashRegister->balance = 0;
+        $cashRegister->save();
 
         $previousValue = $cashRegister->balance;
 
@@ -128,16 +129,6 @@ trait WithOrderTest
          * @var CashRegistersService
          */
         $cashRegisterService = app()->make( CashRegistersService::class );
-
-        /**
-         * Just in case it's opened
-         */
-        try {
-            $cashRegisterService->closeRegister( $cashRegister, 0, __( 'Attempt closing' ) );
-            $cashRegister->refresh();
-        } catch ( NotAllowedException $exception ) {
-            // it's probably not opened, let's proceed...
-        }
 
         $result = $cashRegisterService->openRegister( $cashRegister, 100, __( 'Opening the cash register' ) );
 

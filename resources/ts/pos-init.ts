@@ -33,6 +33,7 @@ import axios from "axios";
 import { io, Socket } from "socket.io-client";
 import { ReactiveObject } from "./libraries/reactive-objects";
 import { cartSatisfiesCouponRestrictions } from "./libraries/coupon-eligibility";
+import { cartTotals, productTaxesApply, resolveLineTax, roundMoney } from "./libraries/money.js";
 import { findMergeableCartIndex, shouldMergeCartLine } from "./libraries/pos-cart-merge";
 import { resolvePosSection } from "./libraries/pos-layout-state";
 import { allowsUnpaidOrders, defaultCustomerId, hasSelectedCustomer, UNPAID_ORDERS_KITCHEN_MESSAGE } from "./libraries/pos-order-guards";
@@ -63,6 +64,7 @@ declare const systemUrls;
 declare const nsEvent;
 declare const nsHooks;
 declare const nsSnackBar;
+declare const ns;
 
 export class POS {
     private _cartButtons: BehaviorSubject<{ [key: string]: any }>;
@@ -568,6 +570,12 @@ export class POS {
         }
     }
 
+    currencyPrecision(): number {
+        const configured = parseInt( ns?.currency?.ns_currency_precision ?? '2', 10 );
+
+        return Number.isFinite( configured ) ? configured : 2;
+    }
+
     public getSalePrice(item) {
         let price = 0;
 
@@ -575,9 +583,9 @@ export class POS {
             price = nsRawCurrency( item.sale_price );
         } else {
             if ( this.options.getValue().ns_pos_prefered_price === 'gross_prices' ) {
-                price = nsRawCurrency( item.sale_price_gross );
+                price = nsRawCurrency( item.sale_price_gross ) || nsRawCurrency( item.sale_price );
             } else {
-                price = nsRawCurrency( item.sale_price_net );
+                price = nsRawCurrency( item.sale_price_net ) || nsRawCurrency( item.sale_price_edit ) || nsRawCurrency( item.sale_price );
             }
         }
 
@@ -941,23 +949,16 @@ export class POS {
          * and added directly to order.tax_value, then onto the total in refreshCart.
          * For disabled, no tax logic should apply at all.
          */
-        if ( posVat === 'products_vat' ) {
+        if ( productTaxesApply( posVat ) ) {
             const totalTaxValue =  products.map((product: OrderProduct) => {
-                return product.total_tax_value;
+                return product.total_tax_value || 0;
             });
 
             if ( totalTaxValue.length > 0 ) {
-                order.products_tax_value = totalTaxValue.reduce((before, after) => before + after);
-            }
-
-            /**
-             * When pricing is exclusive (price does not include tax), the
-             * product tax values must be surfaced in the subtotal so they are
-             * reflected in discounts, coupons and the final total.
-             * When pricing is inclusive the tax is already embedded in the price.
-             */
-            if ( options.ns_pos_prefered_price === 'net_prices' ) {
-                order.subtotal  =   math.chain( order.subtotal ).add( order.products_tax_value ).done();
+                order.products_tax_value = roundMoney(
+                    totalTaxValue.reduce((before, after) => before + after),
+                    this.currencyPrecision(),
+                );
             }
         }
 
@@ -1233,14 +1234,9 @@ export class POS {
         return nsHttpClient[method](`/api/orders${order.id !== undefined ? '/' + order.id : ''}`, order)
             .subscribe({
                 next: result => {
+                    nsHooks.doAction('ns-order-submit-successful', result);
                     resolve(result);
                     this.reset();
-
-                    /**
-                     * will trigger an acction when
-                     * the order has been successfully submitted
-                     */
-                    nsHooks.doAction('ns-order-submit-successful', result);
 
                     this._isSubmitting = false;
 
@@ -1523,7 +1519,7 @@ export class POS {
             order.payment_status = 'partially_paid';
         }
 
-        order.change = order.tendered - order.total;
+        order.change = roundMoney( order.tendered - order.total, this.currencyPrecision() );
 
         this._order.next(publishOrder(order));
     }
@@ -1717,13 +1713,14 @@ export class POS {
          * we'll compute here the value
          * of the coupons
          */
+        const precision = this.currencyPrecision();
         const totalValue = order.coupons.map(customerCoupon => {
             if (customerCoupon.type === 'percentage_discount') {
-                customerCoupon.value = (order.subtotal * customerCoupon.discount_value) / 100;
+                customerCoupon.value = roundMoney( (order.subtotal * customerCoupon.discount_value) / 100, precision );
                 return customerCoupon.value;
             }
 
-            customerCoupon.value = customerCoupon.discount_value;
+            customerCoupon.value = roundMoney( customerCoupon.discount_value, precision );
             return customerCoupon.value;
         });
 
@@ -1734,7 +1731,7 @@ export class POS {
         }
 
         if (order.discount_type === 'percentage') {
-            order.discount = (order.discount_percentage * order.subtotal) / 100;
+            order.discount = roundMoney( (order.discount_percentage * order.subtotal) / 100, precision );
         }
 
         /**
@@ -1768,16 +1765,39 @@ export class POS {
             }
         }
 
-        const taxType   =   order.tax_type;
-        let tax_value   =   order.tax_value;
+        if ( productTaxesApply( this.options.getValue().ns_pos_vat ) ) {
+            const products = this.products.getValue();
+            const productTax = roundMoney(
+                products.reduce( ( sum, product ) => sum + Number( product.total_tax_value || 0 ), 0 ),
+                precision,
+            );
+            order.products_tax_value = productTax;
+            order.tax_value = productTax;
 
-        if ( taxType === 'exclusive' ) {
-            const op1 = math.chain( order.subtotal ).add( order.shipping || 0 ).add( tax_value ).done();
-            order.total     =   math.chain( op1 ).subtract( order.discount ).subtract( order.total_coupons ).done();
-        } else {
-            const op1 = math.chain( order.subtotal ).add( order.shipping || 0 ).done();
-            order.total     =   math.chain( op1 ).subtract( order.discount ).subtract( order.total_coupons ).done();
+            const types = products
+                .map( product => product.tax_type || product.$original?.()?.tax_type )
+                .filter( type => type === 'inclusive' || type === 'exclusive' );
+
+            if ( types.includes( 'exclusive' ) ) {
+                order.tax_type = 'exclusive';
+            } else if ( types.includes( 'inclusive' ) ) {
+                order.tax_type = 'inclusive';
+            }
         }
+
+        const totals = cartTotals({
+            subtotal: order.subtotal,
+            discountType: 'flat',
+            discountFlat: order.discount,
+            couponValue: order.total_coupons,
+            tax: order.tax_value,
+            shipping: order.shipping || 0,
+            taxType: order.tax_type,
+            precision,
+        });
+        order.discount = totals.discount;
+        order.total_coupons = totals.coupons;
+        order.total = totals.total;
 
         this.order.next(order);
 
@@ -1838,6 +1858,7 @@ export class POS {
             rate: product.rate || 0,
             quantity: product.quantity || 0,
             tax_group_id: product.tax_group_id,
+            tax_group: product.tax_group,
             tax_type: product.tax_type || undefined,
             tax_value: 0, // is computed automatically using $original()
             unit_id: product.unit_id || 0,
@@ -2259,67 +2280,34 @@ export class POS {
         nsHooks.doAction('ns-after-product-computed', product);
     }
 
-    computeProductTaxValue( product ) {  
-        const tax_group = product.$original().tax_group;
-        let unitPrice;
+    computeProductTaxValue( product ) {
+        const precision = this.currencyPrecision();
+        const unitPrice = Number( nsHooks.applyFilters( 'ns-pos-product-unit-price', product.unit_price, product ) ) || 0;
+        const taxedProduct = { ...product, unit_price: unitPrice };
+        const taxType = product.tax_type
+            || ( typeof product.$original === 'function' ? product.$original()?.tax_type : null )
+            || this.options.getValue().ns_pos_tax_type;
+        const totalTax = resolveLineTax( taxedProduct, {
+            fallbackTaxType: this.options.getValue().ns_pos_tax_type,
+            precision,
+        });
 
-        /**
-         * If we're dealing the normal price. We need to make sure the price
-         * from which we'll compute the tax is always the price with tax.
-         */
-        if ( product.mode === 'normal' ) {
-            if ( product.tax_type === 'inclusive' ) {
-                unitPrice = nsHooks.applyFilters( 'ns-pos-product-unit-price', product.$quantities().sale_price_gross, product );
-            } else {
-                unitPrice = nsHooks.applyFilters( 'ns-pos-product-unit-price', product.$quantities().sale_price_net, product );
-            }
-        } else if ( product.mode === 'wholesale' ) {
-            if ( product.tax_type === 'inclusive' ) {
-                unitPrice = nsHooks.applyFilters( 'ns-pos-product-unit-price', product.$quantities().wholesale_price_gross, product );
-            } else {
-                unitPrice = nsHooks.applyFilters( 'ns-pos-product-unit-price', product.$quantities().wholesale_price_net, product );
-            }
+        product.total_tax_value = totalTax;
+        product.tax_value = product.quantity ? roundMoney( totalTax / product.quantity, precision ) : 0;
+
+        if ( taxType === 'exclusive' ) {
+            product.price_net = roundMoney( unitPrice, precision );
+            product.price_gross = roundMoney( unitPrice + ( product.quantity ? totalTax / product.quantity : 0 ), precision );
+        } else if ( taxType === 'inclusive' ) {
+            product.price_gross = roundMoney( unitPrice, precision );
+            product.price_net = roundMoney( unitPrice - ( product.quantity ? totalTax / product.quantity : 0 ), precision );
         } else {
-            unitPrice = nsHooks.applyFilters( 'ns-pos-product-unit-price', product.unit_price, product );
+            product.price_gross = roundMoney( unitPrice, precision );
+            product.price_net = roundMoney( unitPrice, precision );
         }
-        
-        /**
-         * CORRECTED TAX CALCULATION:
-         * Tax should be calculated on the line total after discount
-         * This is the standard real-world approach for tax computation
-         */
-        
-        // Calculate line subtotal (unit price × quantity)
-        const lineSubtotal = math.chain( unitPrice ).multiply( product.quantity ).done();
-        
-        // Calculate line total after discount
-        const lineAfterDiscount = math.chain( lineSubtotal ).subtract( product.discount ).done();
 
-        /**
-         * Include once-per-line extras (ns-pos-product-line-extra) in the tax base
-         * so surcharges such as room fees are taxed with the line.
-         */
-        const lineExtra = Number( product.line_extra || 0 );
-        const taxableLineTotal = math.chain( lineAfterDiscount )
-            .add( Number.isFinite( lineExtra ) ? Math.max( 0, lineExtra ) : 0 )
-            .done();
-        
-        // Compute tax on the discounted line total (+ line extra)
-        let result = this.computeTaxForGroup( 
-            taxableLineTotal, 
-            tax_group, 
-            product.tax_type
-        );
-
-        // For tax calculated on line total, we need to derive per-unit values
-        product.tax_value = math.chain( result.tax_value ).divide( product.quantity ).done();
-        product.total_tax_value = result.tax_value;
-        product.price_gross = math.chain( result.price_gross ).divide( product.quantity ).done();
-        product.price_net = math.chain( result.price_net ).divide( product.quantity ).done();
-        
-        // Total prices are already correctly calculated since tax was computed on the final amount
-        product.total_price_gross = result.price_gross;
-        product.total_price_net = result.price_net;
+        product.total_price_gross = roundMoney( product.price_gross * product.quantity, precision );
+        product.total_price_net = roundMoney( product.price_net * product.quantity, precision );
     }
 
     computeTaxForGroup( price, tax_group, tax_type ) {

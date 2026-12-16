@@ -70,11 +70,7 @@
                                     <td class="p-2 border text-right border-box-edge">{{ nsCurrency( product.total_purchase_price ) }}</td>
                                     <td class="p-2 border text-right border-box-edge">{{ nsCurrency( product.total_price ) }}</td>
                                     <td class="p-2 border text-right border-box-edge">{{ nsCurrency( product.tax_value ) }}</td>
-                                    <td class="p-2 border text-right border-box-edge">{{ nsCurrency( math.chain( product.total_price )
-                                        .subtract( 
-                                            math.chain( product.total_purchase_price ).add( product.tax_value ).done()
-                                        ).done()
-                                    ) }}</td>
+                                    <td class="p-2 border text-right border-box-edge">{{ nsCurrency( lineProfit( product ) ) }}</td>
                                 </tr>
                             </tbody>
                             <tfoot class="font-semibold">
@@ -164,12 +160,8 @@ export default {
         totalProfit() {
             if ( this.products.length > 0 ) {
                 return this.products
-                    .map( product => {
-                        return math.chain( product.total_price ).subtract( 
-                            math.chain( product.total_purchase_price ).add( product.tax_value ).done()
-                        )
-                    })
-                    .reduce( ( b, a ) => b + a )
+                    .map( product => this.lineProfit( product ) )
+                    .reduce( ( before, after ) => before + after, 0 );
             }
             return 0;
         },
@@ -185,6 +177,13 @@ export default {
     methods: {
         __,
         nsCurrency,
+        lineProfit( product ) {
+            const sale = Number( product.total_price ) || 0;
+            const cost = Number( product.total_purchase_price ) || 0;
+            const tax = Number( product.tax_value ) || 0;
+
+            return math.chain( sale ).subtract( math.chain( cost ).add( tax ).done() ).done();
+        },
         printSaleReport() {
             this.$htmlToPaper( 'profit-report' );
         },

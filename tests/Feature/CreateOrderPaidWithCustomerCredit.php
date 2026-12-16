@@ -37,9 +37,9 @@ class CreateOrderPaidWithCustomerCredit extends TestCase
         $customer->save();
 
         /**
-         * Do not attach catalog product ids. Earlier suites can leave those
-         * products at zero stock, which returns 500 before the credit-limit check.
-         * processOrders builds custom lines that are not stock-checked.
+         * Do not pass catalog products. processOrders builds non-catalog
+         * lines, and array_merge would otherwise replace those with stock
+         * lines left empty by earlier tests.
          */
         $orderDetails = [
             'customer_id' => $customer->id,
@@ -155,7 +155,6 @@ class CreateOrderPaidWithCustomerCredit extends TestCase
                 'coupons' => $allCoupons,
                 'subtotal' => $subtotal,
                 'shipping' => $shippingFees,
-                'products' => $products->toArray(),
                 'payments' => $this->shouldMakePayment ? [
                     [
                         'identifier' => 'cash-payment',
@@ -168,6 +167,12 @@ class CreateOrderPaidWithCustomerCredit extends TestCase
                     ],
                 ] : [],
             ], $orderDetails );
+
+            /**
+             * Credit-limit probe only. Catalog lines are rejected on stock
+             * before the credit check when an earlier test sold the product out.
+             */
+            $orderData['products'] = $products->toArray();
 
             $response = $this->withSession( $this->app[ 'session' ]->all() )
                 ->json( 'POST', 'api/orders', $orderData );

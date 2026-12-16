@@ -58,6 +58,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache as FacadesCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use stdClass;
 
 class OrdersService
@@ -87,10 +88,79 @@ class OrdersService
      */
     public function create( $fields, ?Order $order = null )
     {
+        $this->rejectInvalidOrderTax( is_array( $fields ) ? $fields : [] );
+
         return DB::transaction(
             fn() => $this->persistOrder( $fields, $order ),
             attempts: 3
         );
+    }
+
+    /**
+     * Order-level tax is inclusive or exclusive, and the group must exist.
+     * "disabled" and 0 used to fatal while pricing the line and surface as a 500.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private function rejectInvalidOrderTax( array $fields ): void
+    {
+        $errors = [];
+
+        if ( $this->orderTaxFieldProvided( $fields, 'tax_type' )
+            && ! in_array( $fields[ 'tax_type' ], [ 'inclusive', 'exclusive' ], true ) ) {
+            $errors[ 'tax_type' ] = [ __( 'The order tax type must be inclusive or exclusive.' ) ];
+        }
+
+        if ( $this->orderTaxFieldProvided( $fields, 'tax_group_id' ) ) {
+            $groupId = $fields[ 'tax_group_id' ];
+            $exists = is_numeric( $groupId )
+                && (int) $groupId > 0
+                && TaxGroup::query()->whereKey( (int) $groupId )->exists();
+
+            if ( ! $exists ) {
+                $errors[ 'tax_group_id' ] = [ __( 'The selected tax group does not exist.' ) ];
+            }
+        }
+
+        if ( $errors !== [] ) {
+            throw ValidationException::withMessages( $errors );
+        }
+    }
+
+    /**
+     * A usable order-level group has an id and an inclusive or exclusive type.
+     * 0, a missing group, or tax_type "disabled" are ignored here so pricing cannot fatal.
+     *
+     * @param array<string, mixed> $rawOrder
+     */
+    private function resolveProvidedOrderTaxGroup( array $rawOrder ): ?TaxGroup
+    {
+        $groupId = $rawOrder[ 'tax_group_id' ] ?? null;
+        $taxType = $rawOrder[ 'tax_type' ] ?? null;
+
+        if ( ! in_array( $taxType, [ 'inclusive', 'exclusive' ], true ) ) {
+            return null;
+        }
+
+        if ( ! is_numeric( $groupId ) || (int) $groupId <= 0 ) {
+            return null;
+        }
+
+        return TaxGroup::with( 'taxes' )->find( (int) $groupId );
+    }
+
+    /**
+     * Missing, null, or false means the client did not choose an order-level tax.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private function orderTaxFieldProvided( array $fields, string $key ): bool
+    {
+        if ( ! array_key_exists( $key, $fields ) ) {
+            return false;
+        }
+
+        return ! in_array( $fields[ $key ], [ null, '', false ], true );
     }
 
     private function persistOrder( $fields, ?Order $order = null )
@@ -524,13 +594,18 @@ class OrdersService
     {
         $orderTaxes = $this->__saveOrderTaxes( $order, $taxes );
 
-        $order->products_tax_value = $this->getOrderProductsTaxes( $order );
+        $order->products_tax_value = $this->currencyService->define( $this->getOrderProductsTaxes( $order ) )->rounded();
 
-        switch ( ns()->option->get( 'ns_pos_vat' ) ) {
-            case 'flat_vat':
-            case 'variable_vat':
-                $order->tax_value = Currency::define( collect( $orderTaxes )->sum( 'tax_value' ) )->toFloat();
-                break;
+        $posVat = ns()->option->get( 'ns_pos_vat' );
+
+        if ( $this->productTaxesShouldApply() && ! in_array( $posVat, [ 'flat_vat', 'variable_vat' ], true ) ) {
+            $order->tax_value = $order->products_tax_value;
+
+            if ( empty( $order->tax_type ) ) {
+                $order->tax_type = $this->resolveOrderTaxType( $order );
+            }
+        } elseif ( in_array( $posVat, [ 'flat_vat', 'variable_vat' ], true ) ) {
+            $order->tax_value = Currency::define( collect( $orderTaxes )->sum( 'tax_value' ) )->toFloat();
         }
 
         return $orderTaxes;
@@ -1258,7 +1333,7 @@ class OrdersService
 
         $order->change = Currency::fresh( $order->tendered )
             ->subtractBy( $order->total )
-            ->toFloat();
+            ->rounded();
     }
 
     /**
@@ -1281,7 +1356,8 @@ class OrdersService
                     ->additionateBy( $order->discount )
                     ->toFloat()
             )
-            ->toFloat();
+            ->rounded();
+        $order->total = max( 0, (float) $order->total );
 
         $order->total_with_tax = $order->total;
         $order->total_cogs = collect( $products )->sum( 'cogs' );
@@ -1291,7 +1367,7 @@ class OrdersService
          */
         $order->change = Currency::fresh( $order->tendered )
             ->subtractBy( $order->total )
-            ->toFloat();
+            ->rounded();
 
         /**
          * Compute total with tax.
@@ -1412,7 +1488,7 @@ class OrdersService
             return $orderProduct;
         } );
 
-        $order->subtotal = $subTotal;
+        $order->subtotal = $this->currencyService->define( $subTotal )->rounded();
 
         return compact( 'subTotal', 'order', 'orderProducts' );
     }
@@ -1728,14 +1804,14 @@ class OrdersService
             ) - $rawProduct[ 'discount' ];
         }
 
-        if ( isset( $rawOrder[ 'tax_group_id' ] ) ) {
-            $rate = FacadesCache::remember( 'tax-rate-' . $rawOrder[ 'tax_group_id' ], now()->addMinute(), function () use ( $rawOrder ) {
-                $tax = TaxGroup::with( 'taxes' )->find( $rawOrder[ 'tax_group_id' ] );
+        $orderTaxGroup = $this->resolveProvidedOrderTaxGroup( $rawOrder );
 
-                return $tax->taxes->map( fn( Tax $tax ) => $tax->rate )->toArray();
+        if ( $orderTaxGroup instanceof TaxGroup ) {
+            $rate = FacadesCache::remember( 'tax-rate-' . $orderTaxGroup->id, now()->addMinute(), function () use ( $orderTaxGroup ) {
+                return $orderTaxGroup->taxes->map( fn( Tax $tax ) => $tax->rate )->toArray();
             } );
 
-            $response = $this->taxService->getTaxesComputed( $rawOrder[ 'tax_type' ], $rate, $rawProduct[ 'unit_price' ] );
+            $response = $this->taxService->getTaxesComputed( (string) $rawOrder[ 'tax_type' ], $rate, (float) $rawProduct[ 'unit_price' ] );
 
             if ( empty( $response[ 'price_gross' ] ) ) {
                 $rawProduct[ 'price_gross' ] = $response[ 'with-tax' ];
@@ -1918,10 +1994,10 @@ class OrdersService
         if ( ! empty( $fields[ 'discount_type' ] ) && ! empty( $fields[ 'discount_percentage' ] ) && $fields[ 'discount_type' ] === 'percentage' ) {
             return $this->currencyService->define(
                 ns()->currency->define( $fields[ 'subtotal' ] )->multiplyBy( $fields[ 'discount_percentage' ] )->toFloat()
-            )->dividedBy( 100 )->toFloat();
-        } else {
-            return $this->currencyService->define( $fields[ 'discount' ] )->toFloat();
+            )->dividedBy( 100 )->rounded();
         }
+
+        return $this->currencyService->define( $fields[ 'discount' ] ?? 0 )->rounded();
     }
 
     /**
@@ -1947,14 +2023,23 @@ class OrdersService
      * will compute the taxes based
      * on the configuration and the products
      */
+    /**
+     * Product-level VAT applies for the products VAT mode and when the option
+     * has not been set yet. Flat, variable and an explicit disable keep their own rules.
+     */
+    private function productTaxesShouldApply(): bool
+    {
+        $mode = ns()->option->get( 'ns_pos_vat' );
+
+        return ! in_array( $mode, [ 'disabled', 'flat_vat', 'variable_vat' ], true );
+    }
+
     public function computeOrderTaxes( Order $order )
     {
         $posVat = ns()->option->get( 'ns_pos_vat' );
         $taxValue = 0;
 
-        if ( in_array( $posVat, [
-            'products_vat',
-        ] ) ) {
+        if ( $this->productTaxesShouldApply() && ! in_array( $posVat, [ 'flat_vat', 'variable_vat' ], true ) ) {
             $taxValue = $order
                 ->products()
                 ->validProducts()
@@ -1962,6 +2047,10 @@ class OrdersService
                 ->map( function ( $product ) {
                     return floatval( $product->tax_value );
                 } )->sum();
+
+            if ( empty( $order->tax_type ) ) {
+                $order->tax_type = $this->resolveOrderTaxType( $order );
+            }
         } elseif ( in_array( $posVat, [
             'flat_vat',
             'variable_vat',
@@ -1984,7 +2073,35 @@ class OrdersService
             } )->sum();
         }
 
-        $order->tax_value = $taxValue;
+        $order->tax_value = $this->currencyService->define( $taxValue )->rounded();
+
+        if ( $this->productTaxesShouldApply() && ! in_array( $posVat, [ 'flat_vat', 'variable_vat' ], true ) ) {
+            $order->products_tax_value = $order->tax_value;
+        }
+    }
+
+    /**
+     * Prefer a single product tax type, then the POS option, then inclusive.
+     */
+    private function resolveOrderTaxType( Order $order ): string
+    {
+        $products = $order->relationLoaded( 'products' )
+            ? collect( $order->products )
+            : $order->products()->get();
+
+        $types = $products
+            ->pluck( 'tax_type' )
+            ->filter( fn( $type ) => in_array( $type, [ 'inclusive', 'exclusive' ], true ) )
+            ->unique()
+            ->values();
+
+        if ( $types->count() === 1 ) {
+            return (string) $types->first();
+        }
+
+        $configured = ns()->option->get( 'ns_pos_tax_type' );
+
+        return in_array( $configured, [ 'inclusive', 'exclusive' ], true ) ? $configured : 'inclusive';
     }
 
     /**
@@ -2096,6 +2213,8 @@ class OrdersService
             }
         }
 
+        $allocation = $this->allocateRefundPayout( $order, $fields );
+
         $orderRefund = new OrderRefund;
         $orderRefund->author_id = Auth::id();
         $orderRefund->order_id = $order->id;
@@ -2114,12 +2233,9 @@ class OrdersService
 
         /**
          * if the shipping is refunded
-         * We'll do that here
+         * We'll do that here. The payout already includes it.
          */
-        $shipping = 0;
-
         if ( isset( $fields[ 'refund_shipping' ] ) && $fields[ 'refund_shipping' ] === true ) {
-            $shipping = $order->shipping;
             $order->shipping = 0;
         }
 
@@ -2129,15 +2245,15 @@ class OrdersService
             return $refundProduct->tax_value;
         } )->sum() ?: 0;
 
-        $orderRefund->tax_value = ns()->currency->define( $taxValue )->toFloat();
+        $orderRefund->tax_value = ( $allocation[ 'allocated_tax' ] ?? 0 ) > 0
+            ? $allocation[ 'allocated_tax' ]
+            : ns()->currency->define( $taxValue )->toFloat();
 
         /**
          * let's update the order refund total
          */
         $orderRefund->load( 'refunded_products' );
-        $orderRefund->total = Currency::define(
-            $orderRefund->refunded_products->sum( 'total_price' )
-        )->additionateBy( $shipping )->toFloat();
+        $orderRefund->total = $allocation[ 'payout' ];
 
         $orderRefund->save();
 
@@ -2145,11 +2261,11 @@ class OrdersService
          * check if the payment used is the customer account
          * so that we can withdraw the funds to the account
          */
-        if ( $fields[ 'payment' ][ 'identifier' ] === OrderPayment::PAYMENT_ACCOUNT ) {
+        if ( $fields[ 'payment' ][ 'identifier' ] === OrderPayment::PAYMENT_ACCOUNT && $allocation[ 'payout' ] > 0 ) {
             $this->customerService->saveTransaction(
                 customer: $order->customer,
                 operation: CustomerAccountHistory::OPERATION_REFUND,
-                amount: $fields[ 'total' ],
+                amount: $allocation[ 'payout' ],
                 description: __( 'The current credit has been issued from a refund.' ),
                 details: [
                     'order_id' => $order->id,
@@ -2164,6 +2280,77 @@ class OrdersService
             'status' => 'success',
             'message' => __( 'The order has been successfully refunded.' ),
             'data' => compact( 'results', 'order', 'orderRefund' ),
+        ];
+    }
+
+    /**
+     * Net refund is the returned merchandise minus its share of discounts and coupons,
+     * plus exclusive tax and refunded shipping, and never more than the amount still collected.
+     *
+     * @param  array<string, mixed>                                                                           $fields
+     * @return array{payout: float, allocated_coupon: float, allocated_discount: float, allocated_tax: float}
+     */
+    private function allocateRefundPayout( Order $order, array $fields ): array
+    {
+        $originalSubtotal = (float) $order->subtotal;
+        $lineGross = 0.0;
+
+        foreach ( $fields[ 'products' ] as $product ) {
+            $lineGross += (float) $product[ 'unit_price' ] * (float) $product[ 'quantity' ];
+        }
+
+        $share = $originalSubtotal > 0 ? min( 1, $lineGross / $originalSubtotal ) : 0;
+        $allocatedCoupon = $this->currencyService->define( (float) $order->total_coupons )->multiplyBy( $share )->rounded();
+        $allocatedDiscount = $this->currencyService->define( (float) $order->discount )->multiplyBy( $share )->rounded();
+        $shippingRefund = ! empty( $fields[ 'refund_shipping' ] ) ? (float) $order->shipping : 0;
+
+        $allocatedTax = 0.0;
+
+        if ( $order->tax_type === 'exclusive' ) {
+            foreach ( $fields[ 'products' ] as $product ) {
+                $orderProduct = OrderProduct::find( $product[ 'id' ] );
+                $originalQuantity = (float) ( $orderProduct->quantity ?? 0 );
+
+                if ( $originalQuantity > 0 ) {
+                    $allocatedTax += (float) $orderProduct->tax_value * ( (float) $product[ 'quantity' ] / $originalQuantity );
+                }
+            }
+
+            $allocatedTax = $this->currencyService->define( $allocatedTax )->rounded();
+        }
+
+        $net = $this->currencyService->define( $lineGross )
+            ->subtractBy( $allocatedDiscount )
+            ->subtractBy( $allocatedCoupon )
+            ->additionateBy( $allocatedTax )
+            ->additionateBy( $shippingRefund )
+            ->rounded();
+        $net = max( 0, $net );
+
+        $alreadyRefunded = (float) $order->refunds()->sum( 'total' );
+        $collected = min( (float) $order->tendered, max( 0, (float) $order->total ) );
+        $refundable = max( 0, $this->currencyService->define( $collected )->subtractBy( $alreadyRefunded )->rounded() );
+        $payout = min( $net, $refundable );
+
+        if ( $share > 0 ) {
+            $order->total_coupons = max( 0, $this->currencyService->define( (float) $order->total_coupons )->subtractBy( $allocatedCoupon )->rounded() );
+            $order->discount = max( 0, $this->currencyService->define( (float) $order->discount )->subtractBy( $allocatedDiscount )->rounded() );
+
+            /**
+             * Keep the remaining discount as a fixed amount. Recomputing a
+             * percentage on the reduced subtotal drifts a cent away from the payout.
+             */
+            if ( $order->discount_type === 'percentage' ) {
+                $order->discount_type = 'flat';
+                $order->discount_percentage = 0;
+            }
+        }
+
+        return [
+            'payout' => $payout,
+            'allocated_coupon' => $allocatedCoupon,
+            'allocated_discount' => $allocatedDiscount,
+            'allocated_tax' => $allocatedTax,
         ];
     }
 
@@ -2192,6 +2379,9 @@ class OrdersService
          * proceeding a refund should reduce the quantity
          * available on the order for a specific product.
          */
+        $originalQuantity = (float) $orderProduct->quantity;
+        $originalTax = (float) $orderProduct->tax_value;
+
         $orderProduct->status = 'returned';
         $orderProduct->quantity -= floatval( $details[ 'quantity' ] );
 
@@ -2220,11 +2410,17 @@ class OrdersService
         $productRefund->order_product_id = $orderProduct->id;
         $productRefund->product_id = $orderProduct->product_id;
 
-        $productRefund->tax_value = $this->computeTaxFromOrderTaxes(
-            $order,
-            Currency::define( $details[ 'unit_price' ] )->multipliedBy( $details[ 'quantity' ] )->toFloat(),
-            ns()->option->get( 'ns_pos_tax_type' )
-        );
+        if ( $order->tax_type === 'exclusive' && $originalQuantity > 0 ) {
+            $productRefund->tax_value = $this->currencyService->define(
+                $originalTax * ( (float) $details[ 'quantity' ] / $originalQuantity )
+            )->rounded();
+        } else {
+            $productRefund->tax_value = $this->computeTaxFromOrderTaxes(
+                $order,
+                Currency::define( $details[ 'unit_price' ] )->multipliedBy( $details[ 'quantity' ] )->toFloat(),
+                ns()->option->get( 'ns_pos_tax_type' )
+            );
+        }
 
         $productRefund->save();
 
@@ -2304,7 +2500,7 @@ class OrdersService
         if ( $rate > 0 ) {
             return ns()->currency->define(
                 ns()->currency->define( $value )->multiplyBy( $rate )->toFloat()
-            )->divideBy( 100 )->toFloat();
+            )->divideBy( 100 )->rounded();
         }
 
         return 0;
@@ -2489,7 +2685,7 @@ class OrdersService
         /**
          * let's refresh all the order values
          */
-        $order->subtotal = Currency::raw( $productTotal );
+        $order->subtotal = Currency::define( $productTotal )->rounded();
         $order->total_without_tax = $productPriceWithoutTax;
         $order->total_with_tax = $productPriceWithTax;
         $order->discount = $this->computeOrderDiscount( $order );
@@ -2504,23 +2700,32 @@ class OrdersService
                     ->additionateBy( $order->total_coupons )
                     ->toFloat()
             )
-            ->toFloat();
+            ->rounded();
+        $order->total = max( 0, (float) $order->total );
 
-        $order->change = Currency::fresh( $order->tendered )->subtractBy( $order->total )->toFloat();
-
+        $order->unsetRelation( 'refunds' );
+        $order->load( 'refunds' );
         $refunds = $order->refunds;
+        $totalRefunds = (float) $refunds->sum( 'total' );
+        $hasRefunds = $refunds->count() > 0;
 
-        $totalRefunds = $refunds->map( fn( $refund ) => $refund->total )->sum();
+        if ( $hasRefunds ) {
+            $order->change = Currency::fresh( $order->tendered )
+                ->subtractBy( (float) $order->total + $totalRefunds )
+                ->rounded();
+        } else {
+            $order->change = Currency::fresh( $order->tendered )->subtractBy( $order->total )->rounded();
+        }
 
         /**
-         * We believe if the product total is greater
-         * than "0", then probably the order hasn't been paid yet.
+         * A refunded order keeps a remaining total of zero and the refunded status.
+         * A partial return stays partially refunded even when some balance is still due.
          */
-        if ( (float) $order->total == 0 && $totalRefunds > 0 ) {
+        if ( (float) $order->total == 0 && $hasRefunds ) {
             $order->payment_status = Order::PAYMENT_REFUNDED;
-        } elseif ( $order->total > 0 && $totalRefunds > 0 ) {
+        } elseif ( $order->total > 0 && $hasRefunds ) {
             $order->payment_status = Order::PAYMENT_PARTIALLY_REFUNDED;
-        } elseif ( $order->tendered >= $order->total && $order->payments->count() > 0 && $totalRefunds == 0 ) {
+        } elseif ( $order->tendered >= $order->total && $order->payments->count() > 0 && ! $hasRefunds ) {
             $order->payment_status = Order::PAYMENT_PAID;
         } elseif ( (float) $order->tendered < (float) $order->total && (float) $order->tendered > 0 ) {
             $order->payment_status = Order::PAYMENT_PARTIALLY;
@@ -2829,6 +3034,9 @@ class OrdersService
         $template = ns()->option->get( $option, '' );
         $availableTags = [
             'store_name' => ns()->option->get( 'ns_store_name' ),
+            'store_address' => ns()->option->get( 'ns_store_address' ),
+            'store_city' => ns()->option->get( 'ns_store_city' ),
+            'store_pobox' => ns()->option->get( 'ns_store_pobox' ),
             'store_email' => ns()->option->get( 'ns_store_email' ),
             'store_phone' => ns()->option->get( 'ns_store_phone' ),
             'cashier_name' => $order->user->username,
@@ -2869,7 +3077,9 @@ class OrdersService
             $template = ( str_replace( '{' . $tag . '}', $value ?: '', $template ) );
         }
 
-        return $template;
+        $lines = preg_split( "/\r\n|\r|\n/", (string) $template ) ?: [];
+
+        return implode( "\n", array_values( array_filter( $lines, fn ( $line ) => trim( (string) $line ) !== '' ) ) );
     }
 
     /**
@@ -3021,7 +3231,7 @@ class OrdersService
         $rangeEnds = Carbon::parse( $endDate )->toDateTimeString();
 
         $products = OrderProduct::whereHas( 'order', function ( Builder $query ) {
-            $query->where( 'payment_status', Order::PAYMENT_PAID );
+            $query->whereIn( 'payment_status', Order::REPORTABLE_STATUSES );
         } )
             ->select( $selectedColumns )
             ->groupByRaw( implode( ', ', $groupColumns ) )
@@ -3261,24 +3471,49 @@ class OrdersService
         $payments = OrderPayment::where( 'created_at', '>=', $startRange )
             ->where( 'created_at', '<=', $endRange )
             ->whereIn( 'identifier', $paymentsIdentifier )
-            ->whereRelation( 'order', 'payment_status', Order::PAYMENT_PAID )
+            ->whereHas( 'order', function ( Builder $query ) {
+                $query->whereIn( 'payment_status', Order::REPORTABLE_STATUSES );
+            } )
+            ->with( 'order' )
             ->get();
 
-        $total = $payments->map( fn( $payment ) => $payment->value )->sum();
+        $refunds = OrderRefund::where( 'created_at', '>=', $startRange )
+            ->where( 'created_at', '<=', $endRange )
+            ->whereIn( 'payment_method', $paymentsIdentifier )
+            ->whereHas( 'order', function ( Builder $query ) {
+                $query->whereIn( 'payment_status', Order::REPORTABLE_STATUSES );
+            } )
+            ->get();
+
+        $summary = $paymentTypes->map( function ( $paymentType ) use ( $payments, $refunds ) {
+            $gross = $payments
+                ->filter( fn( $payment ) => $payment->identifier === $paymentType->identifier )
+                ->sum( 'value' );
+
+            $refunded = $refunds
+                ->filter( fn( $refund ) => $refund->payment_method === $paymentType->identifier )
+                ->sum( 'total' );
+
+            $change = 0;
+
+            if ( $paymentType->identifier === OrderPayment::PAYMENT_CASH ) {
+                $change = $payments
+                    ->filter( fn( $payment ) => $payment->identifier === OrderPayment::PAYMENT_CASH )
+                    ->map( fn( $payment ) => $payment->order )
+                    ->filter()
+                    ->unique( 'id' )
+                    ->sum( fn( $order ) => max( 0, (float) $order->change ) );
+            }
+
+            return [
+                'label' => $paymentType->label,
+                'total' => ns()->currency->define( $gross )->subtractBy( $refunded )->subtractBy( $change )->rounded(),
+            ];
+        } );
 
         return [
-            'summary' => $paymentTypes->map( function ( $paymentType ) use ( $payments ) {
-                $total = $payments
-                    ->filter( fn( $payment ) => $payment->identifier === $paymentType->identifier )
-                    ->map( fn( $payment ) => $payment->value )
-                    ->sum();
-
-                return [
-                    'label' => $paymentType->label,
-                    'total' => ns()->currency->define( $total )->toFloat(),
-                ];
-            } ),
-            'total' => ns()->currency->define( $total )->toFloat(),
+            'summary' => $summary,
+            'total' => ns()->currency->define( $summary->sum( 'total' ) )->rounded(),
             'entries' => $payments,
         ];
     }
