@@ -2,10 +2,49 @@
 
 namespace Tests\Feature;
 
+use App\Models\Option;
+use App\Services\CoreService;
+use App\Services\Options;
 use Tests\TestCase;
 
 class CheckMathLibraryTest extends TestCase
 {
+    private bool $currencyPrecisionExisted = false;
+
+    private mixed $currencyPrecisionBefore = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $option = Option::query()
+            ->where( 'key', 'ns_currency_precision' )
+            ->whereNull( 'user_id' )
+            ->first();
+
+        $this->currencyPrecisionExisted = $option !== null;
+        $this->currencyPrecisionBefore = $option?->value;
+    }
+
+    protected function tearDown(): void
+    {
+        if ( $this->currencyPrecisionExisted ) {
+            app( Options::class )->set( 'ns_currency_precision', $this->currencyPrecisionBefore );
+        } else {
+            Option::query()
+                ->where( 'key', 'ns_currency_precision' )
+                ->whereNull( 'user_id' )
+                ->delete();
+            app( Options::class )->rebuild();
+        }
+
+        if ( app()->resolved( CoreService::class ) ) {
+            app()->forgetInstance( CoreService::class );
+        }
+
+        parent::tearDown();
+    }
+
     /**
      * A basic feature test example.
      *

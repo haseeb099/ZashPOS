@@ -579,7 +579,7 @@ class ProductsController extends DashboardController
 
         return [
             'status' => 'success',
-            'message' => __( 'The stock has been adjustment successfully.' ),
+            'message' => __( 'The stock has been adjusted successfully.' ),
             'data' => $results,
         ];
     }

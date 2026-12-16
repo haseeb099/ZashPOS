@@ -11,6 +11,8 @@
                 <ns-tabs-item identifier="create-customers" :label="__( 'New Customer' )">
                     <ns-crud-form
                         v-if="userCan( 'nexopos.create.customers' )"
+                        embedded
+                        @back="popup.close()"
                         @updated="prefillForm( $event )"
                         @save="handleSavedCustomer( $event )"
                         submit-url="/api/crud/ns.customers"

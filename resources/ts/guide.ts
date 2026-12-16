@@ -45,8 +45,10 @@ class GuideService {
     }
 
     loadGuides() {
+        const routeName = typeof ns?.current_route === 'string' ? ns.current_route : '';
+
         nsHttpClient.post('/api/user/guides', {
-            route: ns.current_route,
+            route: routeName,
             path: window.location.pathname
         }).subscribe({
             next: guides => {

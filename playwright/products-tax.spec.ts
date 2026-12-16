@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { chooseFieldOption, readFieldSelection } from './shared/vue-field';
 
 /**
  * Product Tax Configuration Tests
@@ -55,17 +56,8 @@ test.describe('Product Tax Configuration', () => {
         // Click the "Taxes" tab
         await page.locator('.ns-tab .tab', { hasText: 'Taxes' }).click();
 
-        // Wait for the Taxes tab content to be active
-        await page.waitForSelector('select[name="tax_group_id"]', { timeout: 10000 });
-
-        // Select the first available tax group (index 1 skips the "Choose an option" placeholder)
-        await page.selectOption('select[name="tax_group_id"]', { index: 1 });
-
-        // Set tax type to "Inclusive" using the native select
-        await page.selectOption('select[name="tax_type"]', 'inclusive');
-
-        // Verify "Inclusive" is selected
-        await expect(page.locator('select[name="tax_type"]')).toHaveValue('inclusive');
+        await chooseFieldOption( page, 'tax_group_id' );
+        await chooseFieldOption( page, 'tax_type', 'Inclusive' );
     });
 
     test('should save product with updated unit prices and inclusive tax', async ({ page }) => {
@@ -81,15 +73,9 @@ test.describe('Product Tax Configuration', () => {
         await wholesalePriceInput.fill('');
         await wholesalePriceInput.fill('100');
 
-        // --- Taxes tab: set tax group and tax type ---
         await page.locator('.ns-tab .tab', { hasText: 'Taxes' }).click();
-        await page.waitForSelector('select[name="tax_group_id"]', { timeout: 10000 });
-
-        // Select the first tax group
-        await page.selectOption('select[name="tax_group_id"]', { index: 1 });
-
-        // Switch to inclusive
-        await page.selectOption('select[name="tax_type"]', 'inclusive');
+        await chooseFieldOption( page, 'tax_group_id' );
+        await chooseFieldOption( page, 'tax_type', 'Inclusive' );
 
         // --- Save ---
         await page.locator('button', { hasText: 'Save' }).first().click();
@@ -109,10 +95,8 @@ test.describe('Product Tax Configuration', () => {
         await page.locator('#wholesale_price_edit').first().fill('100');
 
         await page.locator('.ns-tab .tab', { hasText: 'Taxes' }).click();
-        await page.waitForSelector('select[name="tax_group_id"]', { timeout: 10000 });
-
-        await page.selectOption('select[name="tax_group_id"]', { index: 1 });
-        await page.selectOption('select[name="tax_type"]', 'inclusive');
+        await chooseFieldOption( page, 'tax_group_id' );
+        await chooseFieldOption( page, 'tax_type', 'Inclusive' );
 
         await page.locator('button', { hasText: 'Save' }).first().click();
 
@@ -125,29 +109,27 @@ test.describe('Product Tax Configuration', () => {
         await page.goto(PRODUCT_EDIT_URL);
         await page.waitForSelector('.ns-tab', { timeout: 15000 });
 
-        // Check Taxes tab persisted values
+        // Check Taxes tab persisted values (Vue dropdowns, not native selects).
         await page.locator('.ns-tab .tab', { hasText: 'Taxes' }).click();
-        await page.waitForSelector('select[name="tax_group_id"]', { timeout: 10000 });
+        await expect(page.locator('[name="tax_group_id"]').first()).toBeVisible({ timeout: 10000 });
 
-        // Tax group should still be selected (value should not be empty)
-        const taxGroupValue = await page.locator('select[name="tax_group_id"]').inputValue();
+        const taxGroupValue = await readFieldSelection(page, 'tax_group_id');
         expect(taxGroupValue).not.toBe('');
-        expect(taxGroupValue).not.toBe('null');
+        expect(taxGroupValue.toLowerCase()).not.toContain('choose');
+        expect(taxGroupValue).not.toContain('null');
 
-        // Tax type should be "Inclusive"
-        await expect(page.locator('select[name="tax_type"]')).toHaveValue('inclusive');
+        const taxTypeValue = await readFieldSelection(page, 'tax_type');
+        expect(taxTypeValue.toLowerCase()).toContain('inclusive');
     });
 
     test('should reset tax type back to exclusive', async ({ page }) => {
         // Navigate to Taxes tab
         await page.locator('.ns-tab .tab', { hasText: 'Taxes' }).click();
-        await page.waitForSelector('select[name="tax_type"]', { timeout: 10000 });
+        await expect(page.locator('[name="tax_type"]').first()).toBeVisible({ timeout: 10000 });
 
-        // Switch to exclusive
-        await page.selectOption('select[name="tax_type"]', 'exclusive');
-
-        // Verify "Exclusive" is selected
-        await expect(page.locator('select[name="tax_type"]')).toHaveValue('exclusive');
+        await chooseFieldOption(page, 'tax_type', 'Exclusive');
+        const taxTypeValue = await readFieldSelection(page, 'tax_type');
+        expect(taxTypeValue.toLowerCase()).toContain('exclusive');
 
         // Save
         await page.locator('button', { hasText: 'Save' }).first().click();

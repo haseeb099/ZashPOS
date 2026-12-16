@@ -523,6 +523,12 @@ final class ZashDineKitchenTest extends TestCase
         $this->json( 'POST', 'api/zash-dine/order-items/' . $item->id . '/kitchen-status', [
             'status' => OrderItem::STATUS_REJECTED,
         ] )->assertStatus( 403 );
+
+        $this->json( 'POST', 'api/zash-dine/order-items/' . $item->id . '/kitchen-status', [
+            'status' => OrderItem::STATUS_SERVED,
+        ] )->assertOk();
+
+        $this->assertSame( OrderItem::STATUS_SERVED, $item->fresh()->status );
     }
 
     public function test_rejection_keeps_order_product_and_cancel_after_preparing_needs_manage(): void

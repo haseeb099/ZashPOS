@@ -19,7 +19,9 @@ export class ProductQuantityPromise {
              * that will only bypass quantity selection when we're 
              * processing the addQueue. Otherwhise it will open the POPUP.
              */
-            if ( options.ns_pos_show_quantity !== false || ! POS.processingAddQueue ) {
+            const promptForQuantity = ! product.skipQuantityPrompt && ( options.ns_pos_show_quantity !== false || ! POS.processingAddQueue );
+
+            if ( promptForQuantity ) {
                 Popup.show( nsPosQuantityPopup, { resolve, reject, product, data });
             } else {
                 const quantity = this.product.quantity || 1;
@@ -56,7 +58,8 @@ export class ProductQuantityPromise {
                             ( holdQuantity )
                         )
                     ) {
-                        return nsSnackBar.error( __( 'Unable to add the product, there is not enough stock. Remaining %s' ).replace( '%s', ( data.$quantities().quantity - holdQuantity ).toString() ) );
+                        nsSnackBar.error( __( 'Unable to add the product, there is not enough stock. Remaining %s' ).replace( '%s', ( data.$quantities().quantity - holdQuantity ).toString() ) );
+                        return reject( false );
                     }
                 }
 

@@ -58,7 +58,16 @@ export default {
         
         setTimeout( () => {
             loader.remove();
-            POS.reset();
+            const resetResult = POS.reset();
+            const orderId = new URLSearchParams( window.location.search ).get( 'order' );
+
+            if ( ! orderId ) {
+                return;
+            }
+
+            Promise.resolve( resetResult ).then( () => {
+                POS.loadOrder( orderId );
+            });
         }, 500 ); 
         
     },

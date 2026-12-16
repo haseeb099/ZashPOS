@@ -41,7 +41,23 @@ export default {
 
         popupResolver,
 
+        registerHolder( register ) {
+            const cashier = register?.cashier || {};
+
+            return register?.used_by_username
+                || cashier.username
+                || [ cashier.first_name, cashier.last_name ].filter( Boolean ).join( ' ' );
+        },
         async selectRegister( register ) {
+            if ( register.status === 'opened' || register.status === 'in-use' ) {
+                const name = this.registerHolder( register );
+                const message = name
+                    ? __( 'This register is already open. {name} has it open.' ).replace( '{name}', name )
+                    : __( 'This register is already open by another cashier.' );
+
+                return nsSnackBar.error( message, __( 'OK' ), { duration: 8000 } );
+            }
+
             if ( register.status !== 'closed' ) {
                 return nsSnackBar.error( __( 'Unable to open this register. Only closed register can be opened.' ) );
             }
@@ -55,6 +71,8 @@ export default {
                     Popup.show( nsPosCashRegistersActionPopupVue, { resolve, reject, title, identifier, register, action, register_id })
                 });
 
+                register.status = response?.data?.register?.status || 'opened';
+                register.status_label = __( 'Opened' );
                 this.popupResolver( response );                
             } catch( exception ) {
                 this.popup.reject( exception );
@@ -70,7 +88,10 @@ export default {
                     },
                     error: ( error ) => {
                         this.priorVerification  =   true;
-                        nsSnackBar.error( error.message );
+                        const message = String( error?.message || '' );
+                        if ( ! /no register has been opened/i.test( message ) ) {
+                            nsSnackBar.error( message || __( 'An unexpected error occurred.' ) );
+                        }
                         this.loadRegisters();
                     }
                 });
@@ -91,11 +112,13 @@ export default {
         getClass( register ) {
             switch( register.status ) {
                 case 'in-use':
-                    return 'elevation-surface warning cursor-not-allowed';
+                    return 'elevation-surface warning cursor-pointer';
                 case 'disabled':
                     return 'elevation-surface cursor-not-allowed';
                 case 'available':
                     return 'elevation-surface success';
+                case 'opened':
+                    return 'elevation-surface success cursor-pointer';
             }
             return 'elevation-surface hoverable cursor-pointer';
         }
@@ -121,12 +144,14 @@ export default {
             </div>
             <div class="flex-auto overflow-y-auto" v-if="hasLoadedRegisters">
                 <div class="grid grid-cols-3">
-                    <div @click="selectRegister( register )" v-for="(register, index) of registers" 
+                    <div @click.stop="selectRegister( register )" v-for="(register, index) of registers"
+                        :data-register-status="register.status"
                         :class="getClass( register )"
                         :key="index" class="border flex items-center justify-center flex-col p-3">
                         <i class="las la-cash-register text-6xl"></i>
                         <h3 class="text-semibold text-center">{{ register.name }}</h3>
                         <span class="text-sm">({{ register.status_label }})</span>
+                        <span v-if="registerHolder( register )" class="text-xs text-center">{{ registerHolder( register ) }}</span>
                     </div>
                 </div>
                 <div v-if="registers.length === 0" class="p-2 alert text-white">

@@ -69,6 +69,10 @@ export default {
         isCustom() {
             return ['custom'].includes(this.field.type);
         },
+        isRequired() {
+            return typeof this.field?.validation === 'string'
+                && this.field.validation.split('|').includes('required');
+        },
     },
     props: [ 'field', 'siblings' ],
     methods: {
@@ -128,69 +132,69 @@ export default {
     <div class="flex flex-auto" :class="field.label ? 'mb-2': ''" v-if="!isHiddenField">
         <ns-input @keyup="$emit( 'keyup', $event )" @keypress="changeTouchedState(field, $event)" @change="changeTouchedState(field, $event)"
             :field="field" v-if="isInputField">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-input>
         <ns-date @blur="$emit('blur', field)" @change="changeTouchedState(field, $event)" :field="field"
             v-if="isDateField">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-date>
         <ns-media-input @blur="$emit('blur', field)" @change="changeTouchedState(field, $event)" :field="field"
             v-if="isMedia">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-media-input>
         <ns-select @change="changeTouchedState(field, $event)" :field="field" v-if="isSelectField">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-select>
         <ns-search-select :field="field" @saved="handleSaved(field, $event)" @change="changeTouchedState(field, $event)"
             v-if="isSearchField">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-search-select>
         <ns-daterange-picker @blur="$emit('blur', field)" @change="changeTouchedState(field, $event)" :field="field"
             v-if="isDateRangePicker">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-daterange-picker>
         <ns-date-time-picker @blur="$emit('blur', field)" @change="changeTouchedState(field, $event)" :field="field"
             v-if="isDateTimePicker">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-date-time-picker>
         <ns-select-audio @blur="$emit('blur', field)" @change="changeTouchedState(field, $event)" :field="field"
             v-if="isSelectAudio">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-select-audio>
         <ns-textarea @blur="$emit('blur', field)" @change="changeTouchedState(field, $event)" :field="field"
             v-if="isTextarea">
-            <template>{{ field.label }}</template>
+            <template>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-textarea>
         <ns-checkbox @blur="$emit('blur', field)" @change="changeTouchedState(field, $event)" :field="field"
             v-if="isCheckbox">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-checkbox>
         <ns-inline-multiselect @blur="$emit('blur', field)" @update="changeTouchedState(field, $event)" :field="field"
             v-if="isInlineMultiselect">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-inline-multiselect>
         <ns-multiselect @addOption="addOption($event)" @removeOption="removeOption($event)" :field="field"
             v-if="isMultiselect">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-multiselect>
         <ns-ckeditor :field="field" v-if="isCkEditor">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-ckeditor>
         <ns-switch :field="field" @change="changeTouchedState(field, $event)" v-if="isSwitch">
-            <template v-slot>{{ field.label }}</template>
+            <template v-slot>{{ field.label }}<span v-if="isRequired" class="text-error-secondary"> *</span></template>
             <template v-slot:description><span v-html="field.description || ''"></span></template>
         </ns-switch>
         <template v-if="isCustom">

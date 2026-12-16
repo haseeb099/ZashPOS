@@ -23,6 +23,13 @@ class PosProductResource extends JsonResource
             'unit_quantities', 'galleries', 'tax_group', 'selectedUnitQuantity',
         ] );
 
+        if ( $this->resource->relationLoaded( 'category' ) && $this->category ) {
+            $product['category'] = [
+                'id' => $this->category->id,
+                'name' => $this->category->name,
+            ];
+        }
+
         $canEditPurchasePrice = $request->user() !== null
             && Gate::forUser( $request->user() )->allows( 'nexopos.pos.edit-purchase-price' );
 

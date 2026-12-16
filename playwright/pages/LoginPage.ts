@@ -19,7 +19,7 @@ export class LoginPage {
         this.usernameInput    = page.locator('#username');
         this.passwordInput    = page.locator('#password');
         this.submitButton     = page.locator('ns-button, button').filter({ hasText: /sign.?in|login/i }).first();
-        this.forgotPasswordLink = page.locator('a[href*="password-lost"]');
+        this.forgotPasswordLink = page.getByRole('link', { name: /password forgotten/i });
     }
 
     async goto() {

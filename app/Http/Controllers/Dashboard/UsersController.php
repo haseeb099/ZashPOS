@@ -449,14 +449,22 @@ class UsersController extends DashboardController
 
     public function getGuides( Request $request )
     {
+        $route = $request->input( 'route' );
+
+        if ( ! is_string( $route ) ) {
+            $request->merge( [
+                'route' => is_scalar( $route ) ? (string) $route : '',
+            ] );
+        }
+
         $validated = $request->validate( [
-            'route' => 'sometimes|string',
+            'route' => 'nullable|string',
             'path' => 'sometimes|string',
         ] );
 
         return $this->guideService
             ->initForUser( $request->user() )
-            ->pending( $validated['route'], $validated[ 'path' ] );
+            ->pending( (string) ( $validated['route'] ?? '' ), (string) ( $validated['path'] ?? '' ) );
     }
 
     public function dismissGuide( Request $request )

@@ -13,6 +13,7 @@ import samplePaymentVue from '~/pages/dashboard/pos/payments/sample-payment.vue'
 import nsSelectPopupVue from './ns-select-popup.vue';
 import { nsCurrency, nsRawCurrency } from '~/filters/currency';
 import { shouldShowPaymentRulesUnavailable } from '~/libraries/payment-rules-availability.js';
+import { publishOrder } from '~/libraries/pos-order-publish';
 import { nsConfirmPopup } from '~/components/components';
 import { HttpStatusResponse } from '~/interfaces/http-status-response';
 
@@ -55,7 +56,9 @@ export default {
     },
     mounted() {
         this.orderSubscription          =   POS.order.subscribe( order => {
-            this.order  =   order;
+            // A fresh object every emission. Assigning the same order again
+            // does not re-render, so Update and the payment count stay stale.
+            this.order  =   publishOrder( order );
         });
         this.closeAfterSubmit = () => {
             if ( this.popup ) {
@@ -182,16 +185,7 @@ export default {
                                 });
 
                                 // If the code reach here, the operation was successful. Let's display a message.
-                                nsSnackBar.success( submitPromise.message );
-
-                                // If the order is likely to be printed, we'll trigger the print method.
-                                POS.printOrderReceipt( submitPromise.data.order, 'silent' );
-
-                                // the loading popup is still open, so we'll close it.
-                                loadingPopup.close();
-
-                                // From here we should have finish. There we'll close the popup.
-                                this.popup.close();
+                                this.finishSubmittedOrder( submitPromise, loadingPopup );
                             } catch ( exception ) {
                                 loadingPopup.close();
                                 nsSnackBar.error( exception.message || __( 'An error occurred while saving the order as unpaid.' ) );
@@ -210,6 +204,22 @@ export default {
 
             return payment.identifier;
         },
+        finishSubmittedOrder( result, loadingPopup ) {
+            try {
+                loadingPopup.close();
+            } catch ( exception ) {
+                // The loading shell can already be gone. Keep going so the payment screen cannot stay on top.
+            }
+
+            try {
+                this.popup.close();
+            } catch ( exception ) {
+                // Same as above: a missing node must not leave the checkout overlay in place.
+            }
+
+            nsSnackBar.success( result.message );
+            POS.offerOrderReceipt( result?.data?.order );
+        },
         submitOrder( data = {}) {
             if ( ! this.hasCustomerPaymentRules ) {
                 return nsSnackBar.error( __( 'Customer payment rules are unavailable or invalid. Keep the current customer and reload the order.' ) );
@@ -222,15 +232,7 @@ export default {
                 const order     =   { ...POS.order.getValue(), ...data };
 
                 POS.submitOrder( order ).then( result => {
-                    // close spinner
-                    popup.close();
-
-                    nsSnackBar.success( result.message );
-
-                    POS.printOrderReceipt( result.data.order, 'silent' );
-    
-                    // close payment popup
-                    this.popup.close();
+                    this.finishSubmittedOrder( result, popup );
                 }, ( error ) => {
                     // close loading popup
                     popup.close();
@@ -318,8 +320,11 @@ export default {
                     <button v-if="order.tendered >= order.total && hasCustomerPaymentRules" @click="submitOrder()" class="flex items-center justify-center w-1/3 text-2xl flex-auto h-12 ns-submit-button font-bold">
                         <span class="text-sm">{{ __( 'Submit Payment' ) }}</span>
                     </button>
-                    <button v-if="order.tendered < order.total && hasCustomerPaymentRules" @click="submitOrder({ payment_status: 'unpaid' })" class="flex items-center justify-center w-1/3 text-2xl flex-auto h-12 ns-layaway-button font-bold">
+                    <button v-if="order.tendered === 0 && order.total > 0 && hasCustomerPaymentRules" @click="submitOrder({ payment_status: 'unpaid' })" class="flex items-center justify-center w-1/3 text-2xl flex-auto h-12 ns-layaway-button font-bold">
                         <span class="text-sm">{{ __( 'Layaway' ) }}</span>
+                    </button>
+                    <button v-if="order.tendered > 0 && order.tendered < order.total && hasCustomerPaymentRules" data-payment-action="update" @click="submitOrder({ payment_status: 'unpaid' })" class="flex items-center justify-center w-1/3 text-2xl flex-auto h-12 font-bold">
+                        <span class="text-sm">{{ __( 'Update' ) }}</span>
                     </button>
                     <button @click="showPayment = true" class="w-1/3 flex ns-payment-button text-2xl flex-auto h-12 items-center justify-center font-bold">
                         <span class="text-sm mr-1">{{ __( 'Payment List' ) }}</span>
@@ -342,7 +347,7 @@ export default {
                                 <ns-button v-if="order.tendered === 0 && order.customer && ! hasCustomerPaymentRules" disabled :type="'info'">
                                     <span><i class="las la-exclamation-triangle"></i> {{ __( 'Payment rules unavailable' ) }}</span>
                                 </ns-button>
-                                <ns-button v-if="order.tendered > 0 && hasCustomerPaymentRules" @click="submitOrder({ payment_status: 'unpaid' })" type="info">
+                                <ns-button v-if="order.tendered > 0 && order.tendered < order.total && hasCustomerPaymentRules" data-payment-action="update" @click="submitOrder({ payment_status: 'unpaid' })" type="info">
                                     <span><i class="las la-save"></i> {{ __( 'Update' ) }}</span>
                                 </ns-button>                         
                             </div>

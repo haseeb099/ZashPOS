@@ -20,6 +20,8 @@ class OrderItem extends NsModel
 
     public const STATUS_READY = 'ready';
 
+    public const STATUS_SERVED = 'served';
+
     public const STATUS_REJECTED = 'rejected';
 
     public const STATUS_CANCELLED = 'cancelled';
@@ -93,6 +95,7 @@ class OrderItem extends NsModel
         return in_array( $this->status, [
             self::STATUS_PREPARING,
             self::STATUS_READY,
+            self::STATUS_SERVED,
             self::STATUS_REJECTED,
         ], true );
     }

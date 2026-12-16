@@ -1,14 +1,14 @@
 <script>
 import { Popup } from '~/libraries/popup';
 import { __ } from '~/libraries/lang';
-import NsPosCustomers from '~/popups/ns-pos-customers.vue';
+import NsPosCustomerSelect from '~/popups/ns-pos-customer-select-popup.vue';
 
 export default {
     name: 'ns-pos-customers-button',
     methods: {
         __,
         openCustomerPopup() {
-            Popup.show( NsPosCustomers );
+            Popup.show( NsPosCustomerSelect );
         }
     },
     beforeDestroy() {

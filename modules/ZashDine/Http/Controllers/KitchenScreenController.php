@@ -40,7 +40,7 @@ class KitchenScreenController extends DashboardController
     public function transition( Request $request, OrderItem $orderItem )
     {
         $request->validate( [
-            'status' => ['required', 'string', 'in:preparing,ready,rejected'],
+            'status' => ['required', 'string', 'in:preparing,ready,rejected,served'],
         ] );
 
         $item = $this->kitchenService->transition(

@@ -368,7 +368,7 @@ class MenuService
                 label: __( 'Users' ),
                 icon: 'la-users',
                 identifier: 'users',
-                permissions: [ 'read.users', 'manage.profile', 'create.users' ],
+                permissions: [ 'read.users', 'create.users' ],
                 childrens: AsideMenu::childrens(
                     AsideMenu::subMenu(
                         label: __( 'My Profile' ),

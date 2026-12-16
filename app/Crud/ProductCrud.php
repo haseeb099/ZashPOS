@@ -218,8 +218,8 @@ class ProductCrud extends CrudService
                 errors: [],
                 label: __( 'Barcode' ),
                 name: 'barcode',
-                value: 0,
-                description: __( 'Define the unit barcode value.' ),
+                value: '',
+                description: __( 'Optional barcode for this selling unit. Leave blank to use the product barcode.' ),
                 validation: '',
             ),
             FormInput::number(
@@ -762,6 +762,16 @@ class ProductCrud extends CrudService
                 width: '150px',
             ),
             CrudTable::column(
+                label: __( 'Price' ),
+                identifier: 'sale_price',
+                width: '120px',
+            ),
+            CrudTable::column(
+                label: __( 'Stock' ),
+                identifier: 'stock_quantity',
+                width: '100px',
+            ),
+            CrudTable::column(
                 label: __( 'Category' ),
                 identifier: 'category_name',
                 width: '150px',
@@ -796,6 +806,15 @@ class ProductCrud extends CrudService
 
         $entry->rawType = $entry->getOriginalValue( 'type' );
         $entry->rawStockManagement = $entry->getOriginalValue( 'stock_management' );
+
+        $unitQuantity = ProductUnitQuantity::query()
+            ->where( 'product_id', $entry->id )
+            ->orderByDesc( 'visible' )
+            ->orderBy( 'id' )
+            ->first();
+
+        $entry->sale_price = $unitQuantity?->sale_price ?? '';
+        $entry->stock_quantity = $unitQuantity?->quantity ?? '';
 
         $entry->stock_management = $entry->stock_management === 'enabled' ? __( 'Enabled' ) : __( 'Disabled' );
         $entry->status = $entry->status === 'available' ? __( 'Available' ) : __( 'Hidden' );

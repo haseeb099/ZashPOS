@@ -62,8 +62,9 @@ class CashRegistersController extends DashboardController
             return $register;
         }
 
-        return Register::get()->map( function ( $register ) {
+        return Register::with( 'cashier:id,username' )->get()->map( function ( $register ) {
             $this->registersService->getRegisterDetails( $register );
+            $register->setAttribute( 'used_by_username', $register->cashier?->username );
 
             return $register;
         } );

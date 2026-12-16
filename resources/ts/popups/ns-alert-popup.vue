@@ -18,7 +18,7 @@ export default {
             title: '',
             message: '',
             link: '',
-            linkLabel: ''
+            linkLabel: '',
         }
     },
     props: [ 'popup' ],

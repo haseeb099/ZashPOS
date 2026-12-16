@@ -193,6 +193,17 @@ class CustomerCrud extends CrudService
      * @param  object/null
      * @return array of field
      */
+    protected function defaultCustomerGroupId(): int|string
+    {
+        $configured = app( Options::class )->get( 'ns_customers_default_group' );
+
+        if ( ! empty( $configured ) && CustomerGroup::query()->whereKey( $configured )->exists() ) {
+            return $configured;
+        }
+
+        return CustomerGroup::query()->orderBy( 'id' )->value( 'id' ) ?? '';
+    }
+
     public function getForm( ?Customer $entry = null )
     {
         return CrudForm::form(
@@ -223,12 +234,12 @@ class CustomerCrud extends CrudService
                         FormInput::searchSelect(
                             label: __( 'Group' ),
                             name: 'group_id',
-                            value: $entry->group_id ?? '',
+                            value: $entry->group_id ?? $this->defaultCustomerGroupId(),
                             validation: 'required',
                             component: 'nsCrudForm',
                             props: CustomerGroupCrud::getFormConfig(),
-                            options: Helper::toJsOptions( CustomerGroup::all(), [ 'id', 'name' ] ),
-                            description: __( 'Assign the customer to a group' ),
+                            options: Helper::toJsOptions( CustomerGroup::query()->orderBy( 'name' )->get(), [ 'id', 'name' ] ),
+                            description: __( 'Assign the customer to a group. A group is required before the customer can be saved.' ),
                         ),
                         FormInput::datetime(
                             label: __( 'Birth Date' ),

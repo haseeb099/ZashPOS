@@ -325,12 +325,12 @@ class UnitCrud extends CrudService
                 label: __( 'Name' ),
                 sort: false
             ),
-            CrudTable::column( 'value', __( 'Value' ) ),
-            CrudTable::column( 'base_unit', __( 'Base Unit' ) ),
-            CrudTable::column( 'assigned_products', __( 'Assigned Products' ) ),
-            CrudTable::column( 'group_name', __( 'Group' ) ),
-            CrudTable::column( 'user_username', __( 'Author' ) ),
-            CrudTable::column( 'created_at', __( 'Created At' ) )
+            CrudTable::column( label: __( 'Value' ), identifier: 'value' ),
+            CrudTable::column( label: __( 'Base Unit' ), identifier: 'base_unit' ),
+            CrudTable::column( label: __( 'Assigned Products' ), identifier: 'assigned_products' ),
+            CrudTable::column( label: __( 'Group' ), identifier: 'group_name' ),
+            CrudTable::column( label: __( 'Author' ), identifier: 'user_username' ),
+            CrudTable::column( label: __( 'Created At' ), identifier: 'created_at' )
         );
     }
 

@@ -18,6 +18,14 @@ import { addProduct, openOrderFromTab, openPos, saveUnpaidDineIn } from '../help
 
 test.use({ storageState: authState('admin') });
 
+function crudCellText(value: unknown): string {
+    if (value && typeof value === 'object' && 'label' in value) {
+        return String((value as { label?: unknown }).label ?? '');
+    }
+
+    return value == null ? '' : String(value);
+}
+
 const viewports = [
     { width: 768, height: 1024 },
     { width: 1024, height: 768 },
@@ -84,7 +92,7 @@ test('POS modifier selection persists and shows on kitchen tickets at tablet vie
         const orders = await apiSend(page, 'get', '/api/crud/ns.orders?per_page=10');
         const rows = (orders.data as Array<Record<string, unknown>> | undefined) ?? [];
         orderId = Number(rows[0]?.id ?? 0) || null;
-        orderCode = String(rows[0]?.code ?? rows[0]?.title ?? '');
+        orderCode = crudCellText(rows[0]?.code) || crudCellText(rows[0]?.title);
         expect(orderId).toBeGreaterThan(0);
 
         await openPos(page);

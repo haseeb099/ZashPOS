@@ -114,6 +114,10 @@ class ProductAdjustmentCrud extends CrudService
      */
     public function setActions( CrudEntry $entry ): CrudEntry
     {
+        if ( $entry->title === null || trim( (string) $entry->title ) === '' ) {
+            $entry->title = __( 'Untitled adjustment' );
+        }
+
         $entry->{ '$cssClass' } = match ( $entry->getOriginalValue( 'status' ) ) {
             ProductAdjustment::STATUS_DRAFT => 'info border text-sm',
             ProductAdjustment::STATUS_PERFORMED => 'success border text-sm',

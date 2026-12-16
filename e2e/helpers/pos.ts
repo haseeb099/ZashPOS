@@ -62,15 +62,21 @@ export async function addProduct(page: Page, productName: string, options?: {
 
     const quantityPopup = page.locator('.ns-box').filter({ has: page.getByRole('heading', { name: 'Define Quantity' }) });
     const unitKey = page.locator('#ns-units-selector .ns-numpad-key').first();
-    const quantityOpened = await quantityPopup.waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false);
+    const inCart = page.locator('#cart-products-table').getByText(productName, { exact: false });
+    const nextStep = await Promise.race([
+        quantityPopup.waitFor({ state: 'visible', timeout: 4000 }).then(() => 'quantity' as const),
+        unitKey.waitFor({ state: 'visible', timeout: 4000 }).then(() => 'unit' as const),
+        inCart.waitFor({ state: 'visible', timeout: 4000 }).then(() => 'cart' as const),
+    ]).catch(() => 'none' as const);
 
-    if (!quantityOpened) {
+    if (nextStep === 'unit') {
         await unitKey.click();
-        await expect(quantityPopup).toBeVisible();
     }
 
-    await quantityPopup.getByText('Enter', { exact: true }).click();
-    await expect(quantityPopup).toBeHidden({ timeout: 15000 });
+    if (nextStep === 'quantity' || nextStep === 'unit' || await quantityPopup.isVisible().catch(() => false)) {
+        await quantityPopup.getByText('Enter', { exact: true }).click();
+        await expect(quantityPopup).toBeHidden({ timeout: 15000 });
+    }
 
     if (options?.modifierName) {
         const modifierPopup = page.locator('#zash-dine-modifier-popup');
@@ -570,11 +576,40 @@ export async function expectPaymentRuleTypeMatrix(page: Page): Promise<void> {
 export async function payPartial(page: Page, tableName: string): Promise<void> {
     await page.locator('#pay-button').click();
     await chooseDineIn(page, tableName);
-    await expect(page.locator('#ns-payment-popup')).toBeVisible();
-    await page.locator('#numpad').getByText('1', { exact: true }).click();
-    await page.locator('#numpad .la-share').click();
-    await page.getByRole('button', { name: 'Update' }).click();
-    await expect(page.locator('#ns-payment-popup')).toBeHidden({ timeout: 30000 });
+
+    const popup = page.locator('#ns-payment-popup');
+    await expect(popup).toBeVisible();
+
+    // Cash is the default gateway. Select it when the keypad is not already showing.
+    const numpad = popup.locator('#numpad');
+    if (!await numpad.isVisible().catch(() => false)) {
+        await popup.locator('.ns-payment-gateway').filter({ hasText: /^Cash$/i }).first().click();
+    }
+
+    await expect(numpad).toBeVisible();
+
+    const details = await popup.locator('#details').innerText();
+    const totalMatch = details.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
+    const total = totalMatch ? Number(totalMatch[1]) : 0;
+    // Full Payment pays the whole balance. A partial tender must stay below the total.
+    const partial = total > 1 ? '1' : '0.01';
+
+    for (const character of partial) {
+        const key = character === '.' ? 'dot' : character;
+        await numpad.locator(`[data-cash-key="${key}"]`).click();
+    }
+
+    await numpad.locator('[data-cash-key="next"]').click();
+
+    const tender = await popup.locator('#paid').innerText();
+    const tenderAmount = Number(tender.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/)?.[1] ?? '');
+    expect(tenderAmount, `Partial tender should be ${partial}, paid line was "${tender}"`).toBeCloseTo(Number(partial), 2);
+    expect(tenderAmount, `Partial tender paid the full total (${total})`).toBeLessThan(total);
+
+    const update = popup.locator('[data-payment-action="update"]:visible');
+    await expect(update.first()).toBeVisible({ timeout: 15000 });
+    await update.first().click();
+    await expect(popup).toBeHidden({ timeout: 30000 });
 }
 
 export async function deleteOrderFromList(page: Page, code: string): Promise<void> {
