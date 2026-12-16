@@ -1,5 +1,6 @@
 <?php
 
+use App\Classes\Hook;
 use App\Classes\Schema;
 use App\Models\Permission;
 use App\Models\Role;
@@ -66,11 +67,19 @@ return new class extends Migration
 
         /**
          * We'll make the column "order_id" optional on the table
-         * `nexopos_customers_account_history`.
+         * `nexopos_customers_account_history`. Fresh installs already
+         * create it nullable, so skip the change in that case.
          */
-        Schema::table( 'nexopos_customers_account_history', function ( Blueprint $table ) {
-            $table->integer( 'order_id' )->nullable()->change();
-        } );
+        if ( Schema::hasTable( 'nexopos_customers_account_history' ) && Schema::hasColumn( 'nexopos_customers_account_history', 'order_id' ) ) {
+            $physical = Hook::filter( 'ns-table-name', 'nexopos_customers_account_history' );
+            $column = collect( Schema::getColumns( $physical ) )->firstWhere( 'name', 'order_id' );
+
+            if ( ! is_array( $column ) || empty( $column[ 'nullable' ] ) ) {
+                Schema::table( 'nexopos_customers_account_history', function ( Blueprint $table ) {
+                    $table->integer( 'order_id' )->nullable()->change();
+                } );
+            }
+        }
     }
 
     /**

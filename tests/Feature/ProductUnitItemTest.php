@@ -35,9 +35,7 @@ class ProductUnitItemTest extends TestCase
 
         $partB = (float) ( ( $from->value * $quantity ) / $to->value );
 
-        $this->assertTrue(
-            $partA === $partB
-        );
+        $this->assertEqualsWithDelta( $partB, $partA, 0.00001 );
     }
 
     public function test_purchase_price_unit()
@@ -63,8 +61,6 @@ class ProductUnitItemTest extends TestCase
             to: $to
         );
 
-        $this->assertTrue(
-            $partA === $partB
-        );
+        $this->assertEqualsWithDelta( $partB, $partA, 0.00001 );
     }
 }

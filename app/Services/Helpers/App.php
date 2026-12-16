@@ -18,11 +18,39 @@ trait App
      */
     public static function installed()
     {
+        /**
+         * The flag is cached for 60 seconds. Console commands and the
+         * installer must see a database that was just created or emptied,
+         * including ns:setup, ns:demo and the e2e artisan steps.
+         */
+        if ( self::bypassesInstalledCache() ) {
+            Cache::forget( 'ns-core-installed' );
+
+            return (bool) self::checkDatabaseExistence();
+        }
+
         if ( ! Cache::has( 'ns-core-installed' ) ) {
             Cache::set( 'ns-core-installed', (bool) self::checkDatabaseExistence(), 60 );
         }
 
         return (bool) Cache::get( 'ns-core-installed' );
+    }
+
+    /**
+     * Artisan always re-reads the database. Setup pages do too, so a
+     * cached "installed" flag cannot block a wiped database.
+     */
+    private static function bypassesInstalledCache(): bool
+    {
+        if ( app()->runningInConsole() ) {
+            return true;
+        }
+
+        if ( ! app()->bound( 'request' ) ) {
+            return false;
+        }
+
+        return request()->is( 'do-setup', 'do-setup/*', 'api/setup', 'api/setup/*' );
     }
 
     private static function checkDatabaseExistence()

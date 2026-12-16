@@ -53,3 +53,24 @@ $admin->addPermissions( Permission::includes( '.manage-payments-types' )->get()-
 $admin->addPermissions( Permission::includes( '.pos' )->get()->map( fn( $permission ) => $permission->namespace ) );
 $admin->addPermissions( Permission::includes( '-widget' )->get()->map( fn( $permission ) => $permission->namespace ) );
 $admin->addPermissions( Permission::includes( '.drivers' )->get()->map( fn( $permission ) => $permission->namespace ) );
+
+/**
+ * Cart action permissions are nexopos.cart.* and are not matched by the
+ * includes() patterns above (only coupons, products and taxes collide).
+ * An upgraded database assigns all of them via update_to_v6x.
+ */
+$admin->addPermissions( [
+    'nexopos.cart.product-discount',
+    'nexopos.cart.product-price',
+    'nexopos.cart.product-wholesale-price',
+    'nexopos.cart.product-delete',
+    'nexopos.cart.settings',
+    'nexopos.cart.taxes',
+    'nexopos.cart.comments',
+    'nexopos.cart.order-type',
+    'nexopos.cart.coupons',
+    'nexopos.cart.products',
+    'nexopos.cart.void',
+    'nexopos.cart.discount',
+    'nexopos.cart.hold',
+] );

@@ -34,8 +34,13 @@ return Application::configure( basePath: dirname( __DIR__ ) )
         include_once __DIR__ . '/modules-schedule.php';
     } )
     ->withMiddleware( function ( Middleware $middleware ) {
-        include_once __DIR__ . '/middleware.php';
+        // include, not include_once: Laravel resolves the HTTP kernel more
+        // than once, and a skipped include leaves the default guest redirect
+        // (route('login')) in place of this application's middleware.
+        include __DIR__ . '/middleware.php';
     } )
     ->withExceptions( function ( Exceptions $exceptions ) {
-        include_once __DIR__ . '/exceptions.php';
+        // include, not include_once: each test builds a new handler, and a
+        // skipped include drops the API 401 renderer after the first request.
+        include __DIR__ . '/exceptions.php';
     } )->create();

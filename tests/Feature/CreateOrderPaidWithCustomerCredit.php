@@ -32,50 +32,17 @@ class CreateOrderPaidWithCustomerCredit extends TestCase
             ['*']
         );
 
-        /**
-         * @var CurrencyService
-         */
-        $currency = app()->make( CurrencyService::class );
-        $faker = Factory::create();
-
         $customer = Customer::first();
         $customer->credit_limit_amount = 5;
         $customer->save();
 
-        $products = Product::with( 'unit_quantities' )->get()->shuffle()->take( 3 );
-        $products = $products->map( function ( $product ) use ( $faker ) {
-            $unitElement = $faker->randomElement( $product->unit_quantities );
-
-            $data = array_merge( [
-                'name' => $product->name,
-                'quantity' => $faker->numberBetween( 1, 10 ),
-                'unit_price' => $unitElement->sale_price,
-                'tax_type' => 'inclusive',
-                'tax_group_id' => 1,
-                'unit_id' => $unitElement->unit_id,
-            ], $this->customProductParams );
-
-            if ( $faker->randomElement( [ true ] ) ) {
-                $data[ 'product_id' ] = $product->id;
-                $data[ 'unit_quantity_id' ] = $unitElement->id;
-            }
-
-            return $data;
-        } )->filter( function ( $product ) {
-            return $product[ 'quantity' ] > 0;
-        } );
-
-        $shippingFees = $faker->randomElement( [10, 15, 20, 25, 30, 35, 40] );
-        $subtotal = ns()->currency->define( $products->map( function ( $product ) use ( $currency ) {
-            return $currency
-                ->define( $product[ 'unit_price' ] )
-                ->multiplyBy( $product[ 'quantity' ] )
-                ->toFloat();
-        } )->sum() )->toFloat();
-
+        /**
+         * Do not pass catalog products. processOrders builds non-catalog
+         * lines, and array_merge would otherwise replace those with stock
+         * lines left empty by earlier tests.
+         */
         $orderDetails = [
             'customer_id' => $customer->id,
-            'products' => $products->toArray(),
             'payment_status' => Order::PAYMENT_UNPAID,
             'payments' => [], // no payment
         ];
@@ -188,7 +155,6 @@ class CreateOrderPaidWithCustomerCredit extends TestCase
                 'coupons' => $allCoupons,
                 'subtotal' => $subtotal,
                 'shipping' => $shippingFees,
-                'products' => $products->toArray(),
                 'payments' => $this->shouldMakePayment ? [
                     [
                         'identifier' => 'cash-payment',
@@ -201,6 +167,12 @@ class CreateOrderPaidWithCustomerCredit extends TestCase
                     ],
                 ] : [],
             ], $orderDetails );
+
+            /**
+             * Credit-limit probe only. Catalog lines are rejected on stock
+             * before the credit check when an earlier test sold the product out.
+             */
+            $orderData['products'] = $products->toArray();
 
             $response = $this->withSession( $this->app[ 'session' ]->all() )
                 ->json( 'POST', 'api/orders', $orderData );

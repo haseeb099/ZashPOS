@@ -1,10 +1,8 @@
 <?php
 
-use App\Classes\FormInput;
-use App\Classes\Wizard;
 use App\Events\BeforeStartWebRouteEvent;
 use App\Http\Controllers\DevController;
-use App\Services\WizardService;
+use App\Http\Controllers\SetupController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -76,25 +74,4 @@ Route::get( '/up', function () {
     return response( 'OK', 200 )->header( 'Content-Type', 'text/plain' );
 } );
 
-Route::get( 'wizard', function () {
-    $wizard = new WizardService(
-        title: 'Example',
-        description: 'This is an example of how to use the wizard service',
-        steps: Wizard::steps(
-            Wizard::step(
-                completed: false,
-                title: 'Configuration',
-                description: 'Configure your application',
-                fields: Wizard::fields(
-                    FormInput::text(
-                        label: 'Name',
-                        name: 'name',
-                        value: 'ZashPOS'
-                    )
-                )
-            )
-        )
-    );
-
-    return $wizard->render();
-} );
+Route::get( 'wizard', [ SetupController::class, 'wizard' ] )->name( 'ns.wizard' );

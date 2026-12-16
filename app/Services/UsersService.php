@@ -15,11 +15,13 @@ use App\Models\UserRoleRelation;
 use App\Models\UserWidget;
 use Exception;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class UsersService
@@ -55,8 +57,7 @@ class UsersService
     public function setUser( $attributes, $user = null )
     {
         $validation_required = ns()->option->get( 'ns_registration_validated', 'yes' ) === 'yes' ? true : false;
-        $registration_role = ns()->option->get( 'ns_registration_role', false );
-        $assignedRole = Role::find( $registration_role );
+        $assignedRole = $this->resolveRegistrationRole();
 
         if ( ! $assignedRole instanceof Role ) {
             throw new NotFoundException( __( 'The default role that must be assigned to new users cannot be retrieved.' ) );
@@ -132,7 +133,7 @@ class UsersService
          * if the role are defined we'll use them. Otherwise, we'll use
          * the role defined by default.
          */
-        $this->setUserRole( $user, $attributes[ 'roles' ] ?? ns()->option->get( 'ns_registration_role' ) );
+        $this->setUserRole( $user, $attributes[ 'roles' ] ?? $assignedRole->id );
 
         /**
          * Every new user comes with attributes that
@@ -180,6 +181,32 @@ class UsersService
                 __( 'Your Account has been created but requires email validation.' ),
             'data' => compact( 'user', 'redirectTo' ),
         ];
+    }
+
+    /**
+     * Registration needs a role. Fresh installs do not store
+     * ns_registration_role until defaults run, so use the user role,
+     * then the store customer role, and remember that choice.
+     */
+    private function resolveRegistrationRole(): ?Role
+    {
+        $configured = ns()->option->get( 'ns_registration_role' );
+
+        if ( $configured ) {
+            $role = Role::find( $configured );
+
+            if ( $role instanceof Role ) {
+                return $role;
+            }
+        }
+
+        $role = Role::namespace( Role::USER ) ?? Role::namespace( Role::STORECUSTOMER );
+
+        if ( $role instanceof Role && empty( $configured ) ) {
+            ns()->option->set( 'ns_registration_role', $role->id );
+        }
+
+        return $role;
     }
 
     /**
@@ -265,14 +292,25 @@ class UsersService
      * for the provided user if that doesn't
      * exist yet.
      */
-    public function createAttribute( User $user ): void
+    public function createAttribute( Model $user ): void
     {
-        if ( ! $user->attribute instanceof UserAttribute ) {
-            $userAttribute = new UserAttribute;
-            $userAttribute->user_id = $user->id;
-            $userAttribute->language = ns()->option->get( 'ns_store_language' );
-            $userAttribute->save();
+        if ( ! Schema::hasTable( ( new UserAttribute )->getTable() ) ) {
+            return;
         }
+
+        if ( UserAttribute::query()->where( 'user_id', $user->getKey() )->exists() ) {
+            return;
+        }
+
+        $userAttribute = new UserAttribute;
+        $userAttribute->user_id = $user->getKey();
+        $userAttribute->language = 'en';
+
+        if ( Helper::installed() ) {
+            $userAttribute->language = ns()->option->get( 'ns_store_language', 'en' ) ?: 'en';
+        }
+
+        $userAttribute->save();
     }
 
     /**

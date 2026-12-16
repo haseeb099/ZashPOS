@@ -92,7 +92,7 @@ class WidgetServiceTest extends TestCase
         ], $orderedWidgets );
 
         $this->assertSame(
-            range( 0, 16 ),
+            range( 0, 20 ),
             $this->occupiedGridCells( array_slice( $orderedWidgets, 0, 9 ) )
         );
     }

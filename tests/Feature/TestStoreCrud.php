@@ -10,6 +10,15 @@ use Tests\TestCase;
 
 class TestStoreCrud extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if ( ! class_exists( Store::class ) ) {
+            $this->markTestSkipped( 'NsMultiStore is not part of this checkout.' );
+        }
+    }
+
     /**
      * A basic feature test example.
      *
