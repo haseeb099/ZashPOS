@@ -460,6 +460,7 @@ class MoneyPathReadinessTest extends TestCase
         ns()->option->set( 'ns_pos_tax_type', 'exclusive' );
         ns()->option->set( 'ns_pos_registers_enabled', 'yes' );
         ns()->option->set( 'ns_store_address', '12 Market Street' );
+        ns()->option->set( 'ns_store_phone', '020 7946 0991' );
         ns()->option->set( 'ns_invoice_display_tax_breakdown', 'no' );
 
         $group = new TaxGroup;
@@ -564,6 +565,9 @@ class MoneyPathReadinessTest extends TestCase
         $refundReceipt->assertSee( $customer->first_name );
         $refundReceipt->assertSee( __( 'Unspoiled' ) );
         $refundReceipt->assertSee( '12 Market Street' );
+        $cashierName = trim( auth()->user()->first_name . ' ' . auth()->user()->last_name );
+        $refundReceipt->assertSee( $cashierName !== '' ? $cashierName : auth()->user()->username );
+        $refundReceipt->assertSee( '020 7946 0991' );
     }
 
     public function test_partial_refund_receipts_match_the_remaining_tax_and_the_payout(): void

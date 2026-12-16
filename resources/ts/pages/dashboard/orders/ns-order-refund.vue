@@ -322,7 +322,8 @@ export default {
                  * remaining available quantity
                  */
                 product.original_quantity = this.getProductOriginalQuantity( product.id );
-                product.quantity    =   this.getProductRefundableQuantity( product.id ) - this.getProductUsedQuantity( product.id );
+                // Start at one unit; the cashier raises it on purpose.
+                product.quantity    =   Math.min( 1, this.getProductRefundableQuantity( product.id ) - this.getProductUsedQuantity( product.id ) );
                 this.refundables.push( product );
                 this.syncRefundScreen();
             }, _ => _ )

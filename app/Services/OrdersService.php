@@ -2235,7 +2235,6 @@ class OrdersService
          * A refunded shipping fee is recorded on the refund (and included in
          * the payout). The order keeps its shipping so its total is unchanged.
          */
-
         $taxValue = collect( $results )->map( function ( $result ) {
             $refundProduct = $result[ 'data' ][ 'productRefund' ];
 
@@ -2284,7 +2283,7 @@ class OrdersService
      * Net refund is the returned merchandise minus its share of discounts and coupons,
      * plus exclusive tax and refunded shipping, and never more than the amount still collected.
      *
-     * @param  array<string, mixed>                                                                           $fields
+     * @param  array<string, mixed>                                                                                            $fields
      * @return array{payout: float, allocated_coupon: float, allocated_discount: float, allocated_tax: float, shipping: float}
      */
     private function allocateRefundPayout( Order $order, array $fields ): array

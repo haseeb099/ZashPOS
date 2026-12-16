@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Classes\PasswordPolicy;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Console\Command;
@@ -182,8 +183,8 @@ class CreateUserCommand extends Command
                 return false;
             }
 
-            if ( $error = \App\Classes\PasswordPolicy::firstError( $this->password ) ) {
-                $this->error( $error . ' ' . \App\Classes\PasswordPolicy::description() );
+            if ( $error = PasswordPolicy::firstError( $this->password ) ) {
+                $this->error( $error . ' ' . PasswordPolicy::description() );
             } else {
                 break;
             }

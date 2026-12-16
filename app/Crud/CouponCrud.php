@@ -705,7 +705,7 @@ class CouponCrud extends CrudService
                 break;
         }
 
-        $entry->valid_until = $entry->valid_until ?? __( 'Undefined' );
+        $entry->valid_until = $entry->valid_until ?: __( 'No expiry' );
 
         // you can make changes here
         $entry->action(

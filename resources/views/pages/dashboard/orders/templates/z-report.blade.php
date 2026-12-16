@@ -110,14 +110,14 @@
                         <td colspan="2" class="p-2">
                             {{ $category[ 'name' ] }}
                         </td>
-                        <td class="p-2 text-right">{{ $category[ 'quantity' ] }}</td>
+                        <td class="p-2 text-right">{{ $category[ 'quantity' ] }} &times; &mdash; {{ ns()->currency->define( $category[ 'total_price' ] ?? 0 ) }}</td>
                     </tr>
                     @endforeach
                     <tr>
                         <td colspan="2" class="p-2">
                             {{ __( 'Total' ) }}
                         </td>
-                        <td class="p-2 text-right">{{ collect( $categories )->sum( 'quantity' ) }}</td>
+                        <td class="p-2 text-right">{{ collect( $categories )->sum( 'quantity' ) }} &times; &mdash; {{ ns()->currency->define( collect( $categories )->sum( 'total_price' ) ) }}</td>
                     </tr>
                 </tbody>
             </table>

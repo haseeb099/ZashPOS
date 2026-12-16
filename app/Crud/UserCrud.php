@@ -2,13 +2,13 @@
 
 namespace App\Crud;
 
-use App\Classes\PasswordPolicy;
 use App\Casts\CurrencyCast;
 use App\Casts\GenderCast;
 use App\Casts\NotDefinedCast;
 use App\Casts\YesNoBoolCast;
 use App\Classes\CrudTable;
 use App\Classes\JsonResponse;
+use App\Classes\PasswordPolicy;
 use App\Events\UserAfterActivationSuccessfulEvent;
 use App\Exceptions\NotAllowedException;
 use App\Models\CustomerBillingAddress;

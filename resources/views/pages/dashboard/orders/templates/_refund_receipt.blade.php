@@ -13,6 +13,9 @@ $ordersService  =   app()->make( OrdersService::class );
         @php
             $storeAddress = trim( (string) ( ns()->option->get( 'ns_store_address' ) ?: '' ) );
             $storeCity = trim( (string) ( ns()->option->get( 'ns_store_city' ) ?: '' ) );
+            $storePhone = trim( (string) ( ns()->option->get( 'ns_store_phone' ) ?: '' ) );
+            $refundCashier = App\Models\User::find( $refund->author_id );
+            $refundCashierName = $refundCashier ? ( trim( ( $refundCashier->first_name ?? '' ) . ' ' . ( $refundCashier->last_name ?? '' ) ) ?: $refundCashier->username ) : '';
         @endphp
         <div class="px-2 pt-2 text-center text-sm text-black">
             @if ( $storeAddress !== '' )
@@ -20,6 +23,12 @@ $ordersService  =   app()->make( OrdersService::class );
             @endif
             @if ( $storeCity !== '' )
             <div>{{ $storeCity }}</div>
+            @endif
+            @if ( $storePhone !== '' )
+            <div>{{ __( 'Phone' ) }}: {{ $storePhone }}</div>
+            @endif
+            @if ( $refundCashierName !== '' )
+            <div>{{ __( 'Cashier' ) }}: {{ $refundCashierName }}</div>
             @endif
             <div>{{ __( 'Order' ) }}: {{ $refund->order->code }}</div>
             <div>{{ __( 'Date' ) }}: {{ ns()->date->getFormatted( $refund->order->created_at ) }}</div>

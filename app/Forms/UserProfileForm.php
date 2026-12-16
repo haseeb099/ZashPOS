@@ -2,9 +2,9 @@
 
 namespace App\Forms;
 
-use App\Classes\PasswordPolicy;
 use App\Classes\Hook;
 use App\Classes\JsonResponse;
+use App\Classes\PasswordPolicy;
 use App\Models\CustomerAddress;
 use App\Models\User;
 use App\Models\UserAttribute;

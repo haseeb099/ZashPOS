@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Classes\PasswordPolicy;
 use App\Exceptions\NotAllowedException;
 use App\Services\Options;
-use App\Classes\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SignUpRequest extends FormRequest

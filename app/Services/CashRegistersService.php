@@ -698,14 +698,18 @@ class CashRegistersService
 
         $orders->each( function ( $order ) use ( &$categories, &$products ) {
             return $order->products->each( function ( $item ) use ( &$categories, &$products ) {
-                if ( ! isset( $categories[ $item->product->category->name ] ) ) {
-                    $categories[ $item->product->category->id ] = [
+                $categoryId = $item->product->category->id;
+
+                if ( ! isset( $categories[ $categoryId ] ) ) {
+                    $categories[ $categoryId ] = [
                         'name' => $item->product->category->name,
                         'quantity' => 0,
+                        'total_price' => 0,
                     ];
                 }
 
-                $categories[ $item->product->category->id ][ 'quantity' ] += $item->quantity;
+                $categories[ $categoryId ][ 'quantity' ] += $item->quantity;
+                $categories[ $categoryId ][ 'total_price' ] += (float) $item->total_price;
 
                 $productId = $item->product->id;
 

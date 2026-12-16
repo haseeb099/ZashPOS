@@ -1473,9 +1473,19 @@ export class POS {
         }
 
         const url = template.replace( '{id}', order.id ).replace( '{reference_id}', order.id );
-        const preview = window.open( url, 'zashpos-receipt', 'noopener,noreferrer,width=520,height=760' );
+        // "noopener" makes window.open return null even when the tab opened,
+        // which showed the pop-up warning after every sale. Open normally and
+        // cut the opener link by hand instead.
+        const preview = window.open( url, 'zashpos-receipt', 'width=520,height=760' );
 
-        if ( ! preview ) {
+        if ( preview ) {
+            try {
+                preview.opener = null;
+            } catch ( exception ) {
+                // ignore cross-origin errors
+            }
+        } else if ( ! ( window as any ).__nsReceiptPopupWarned ) {
+            ( window as any ).__nsReceiptPopupWarned = true;
             nsSnackBar.info( __( 'The receipt is ready. Allow pop-ups to preview it, or open it from Orders.' ) );
         }
 
