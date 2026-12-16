@@ -2,6 +2,7 @@ import { test as setup, expect } from '@playwright/test';
 import path from 'path';
 import login from './shared/login';
 import changeTaxSettings from './shared/change-tax-settings';
+import { chooseFieldOption } from './shared/vue-field';
 
 setup( 'configure taxes', async ( { page, request } ) => {
     await login( page );
@@ -55,12 +56,7 @@ setup( 'configure taxes', async ( { page, request } ) => {
     /**
      * The select input with this attribute: name="tax_group_id"
      */
-    await page.waitForSelector('select[name="tax_group_id"]', { state: 'visible' });
-
-    /**
-     * We should select the first option of the select input with this attribute: name="tax_group_id"
-     */
-    await page.selectOption('select[name="tax_group_id"]', { index: 1 });
+    await chooseFieldOption( page, 'tax_group_id' );
 
     /**
      * We'll click on "//*[@id="product-form"]/div[1]/div[2]/button" for saving and make sure we have the text "The product has been updated"

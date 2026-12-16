@@ -2,6 +2,7 @@
 
 namespace Modules\ZashDine\Tests\Feature;
 
+use App\Casts\OrderDeliveryCast;
 use App\Classes\ModuleRouting;
 use App\Models\Order;
 use App\Models\OrderProduct;
@@ -66,6 +67,16 @@ final class ZashDineDineInOrderTest extends TestCase
 
         $this->assertTrue(
             OrderItem::query()->where( 'order_id', $orderId )->where( 'table_id', $table->id )->exists()
+        );
+
+        $this->assertSame(
+            'not-available',
+            Order::query()->whereKey( $orderId )->value( 'delivery_status' )
+        );
+        $order = Order::find( $orderId );
+        $this->assertSame(
+            'N/A',
+            ( new OrderDeliveryCast )->get( $order, 'delivery_status', 'not-available', [] )
         );
     }
 

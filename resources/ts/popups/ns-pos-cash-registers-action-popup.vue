@@ -35,9 +35,9 @@
 import FormValidation from '~/libraries/form-validation';
 import popupCloser from '~/libraries/popup-closer';
 import nsPosConfirmPopupVue from './ns-pos-confirm-popup.vue';
+import nsAlertPopup from './ns-alert-popup.vue';
 import { __ } from '~/libraries/lang';
 import { nsCurrency } from "~/filters/currency";
-import nsAlertPopup from './ns-alert-popup.vue';
 
 export default {
     components: {
@@ -127,8 +127,15 @@ export default {
             nsHttpClient.post( `/api/cash-registers/${this.action}/${this.register_id || this.settings.register.id}`, fields )
                 .subscribe({
                     next: result => {
-                        this.popup.params.resolve( result );
+                        this.isSubmitting    =   false;
                         this.popup.close();
+
+                        const finish = () => {
+                            if ( typeof this.popup.params.resolve === 'function' ) {
+                                this.popup.params.resolve( result );
+                            }
+                        };
+
                         if ( this.action === 'close' && result?.data?.z_report_url ) {
                             Popup.show( nsAlertPopup, {
                                 title: __( 'Register closed' ),
@@ -138,11 +145,14 @@ export default {
                                     .replace( '%3', nsCurrency( result.data.difference ) ),
                                 link: result.data.z_report_url,
                                 linkLabel: __( 'Open Z-Report' ),
-                            });
-                        } else {
-                            nsSnackBar.success( result.message );
+                                onAction: () => finish(),
+                            } );
+
+                            return;
                         }
-                        this.isSubmitting    =   false;
+
+                        nsSnackBar.success( result.message );
+                        finish();
                     }, 
                     error: ( error ) => {
                         nsSnackBar.error( error.message );

@@ -27,7 +27,28 @@ export default {
     methods: {
         __,
 
+        chooseRegister() {
+            return new Promise( ( resolve, reject ) => {
+                Popup.show( nsPosCashRegistersPopupVue, { resolve, reject }, {
+                    closeOnOverlayClick: false,
+                } );
+            } );
+        },
         async openRegisterOptions() {
+            if ( POS.get( 'register' ) === undefined ) {
+                try {
+                    const response = await this.chooseRegister();
+                    POS.set( 'register', response.data.register );
+                    this.setRegister( response.data.register );
+                } catch ( error ) {
+                    if ( error && Object.keys( error ).length > 0 ) {
+                        nsSnackBar.error( error.message );
+                    }
+                }
+
+                return;
+            }
+
             try {
                 const response  =   await new Promise( ( resolve, reject ) => {
                     Popup.show( nsPosCashRegistersOptionsPopupVue, { resolve, reject })
@@ -36,7 +57,10 @@ export default {
                 if ( response.button === 'close_register' ) {
                     delete this.settings.register;
                     POS.settings.next( this.settings );
-                    POS.reset();
+                    if ( response?.data?.z_report_url ) {
+                        await this.waitForCloseSummary();
+                    }
+                    await POS.reset();
                 } 
             } catch( error ) {
                 if ( Object.keys( error ).length > 0 ) {
@@ -45,16 +69,22 @@ export default {
             }
         },
         registerInitialQueue() {
+            if ( POS.registerQueueRegistered ) {
+                return;
+            }
+
+            POS.registerQueueRegistered = true;
+
             POS.initialQueue.push( () => new Promise( async ( resolve, reject ) => {
                 try {
                     const response  =   await new Promise( ( resolve, reject ) => {
-                        if ( this.settings.register === undefined ) {
-                            return Popup.show( nsPosCashRegistersPopupVue, { resolve, reject }, {
-                                closeOnOverlayClick: false
-                            });
+                        const register = POS.get( 'register' );
+
+                        if ( register === undefined ) {
+                            return this.chooseRegister().then( resolve, reject );
                         }
 
-                        resolve({ data: { register: this.settings.register } });
+                        resolve({ data: { register } });
                     });
 
                     /**
@@ -75,6 +105,30 @@ export default {
                     reject( exception );
                 }
             }));
+        },
+        waitForCloseSummary() {
+            return new Promise( ( resolve ) => {
+                const started = Date.now();
+                const tick = () => {
+                    const summary = document.querySelector( '#alert-popup' );
+
+                    if ( summary ) {
+                        setTimeout( tick, 50 );
+
+                        return;
+                    }
+
+                    if ( Date.now() - started < 400 ) {
+                        setTimeout( tick, 30 );
+
+                        return;
+                    }
+
+                    resolve();
+                };
+
+                tick();
+            } );
         },
         setButtonName() {
             if ( this.settings.register === undefined ) {

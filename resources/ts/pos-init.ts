@@ -34,7 +34,10 @@ import { io, Socket } from "socket.io-client";
 import { ReactiveObject } from "./libraries/reactive-objects";
 import { cartSatisfiesCouponRestrictions } from "./libraries/coupon-eligibility";
 import { cartTotals, productTaxesApply, resolveLineTax, roundMoney } from "./libraries/money.js";
+import { findMergeableCartIndex, shouldMergeCartLine } from "./libraries/pos-cart-merge";
 import { resolvePosSection } from "./libraries/pos-layout-state";
+import { allowsUnpaidOrders, defaultCustomerId, hasSelectedCustomer, UNPAID_ORDERS_KITCHEN_MESSAGE } from "./libraries/pos-order-guards";
+import { publishOrder } from "./libraries/pos-order-publish";
 import { setPosSetting, unsetPosSetting } from "./libraries/pos-settings-state";
 
 /**
@@ -308,53 +311,20 @@ export class POS {
         }));
 
         /**
-         * this initial process will select the default
-         * customer and assign him to the POS
+         * Select the default walk-in customer before the POS is usable.
+         * A missing customer used to resolve immediately and then surface a
+         * persistent notice over the register picker.
          */
-        this.initialQueue.push(() => new Promise((resolve, reject) => {
-            const options = this.options.getValue();
-            const order = this.order.getValue();
-
-            if (options.ns_customers_default !== false) {
-                nsHttpClient.get(`/api/customers/${options.ns_customers_default}`)
-                    .subscribe({
-                        next: customer => {
-                            this.selectCustomer(customer);
-                            resolve({
-                                status: 'success',
-                                message: __('The customer has been loaded')
-                            });
-                        },
-                        error: (error) => {
-                            nsNotice
-                                .error( 
-                                    __( 'An error has occurred' ),
-                                    __( 'Unable to select the default customer. Looks like the customer no longer exists. Consider changing the default customer on the settings.' ),
-                                    {
-                                        actions: {
-                                            readMore: {
-                                                className: 'info',
-                                                label: __( 'Read More' ),
-                                                onClick: ( instance ) => {
-                                                    instance.close();
-                                                    window.open( 'https://my.nexopos.com/en/documentation/troubleshooting/no-default-customer', '_blank' );
-                                                }
-                                            }, 
-                                            close: {
-                                                label: __( 'Close' ),
-                                            }
-                                        }
-                                    })
-                            reject(error);
-                        }
-                    });
-            }
-
-            return resolve({
+        this.initialQueue.push(() => this.ensureDefaultCustomer().then(
+            () => ({
                 status: 'success',
-                message: __( 'No default customer is selected.' )
-            });
-        }));
+                message: __('The customer has been loaded'),
+            }),
+            () => ({
+                status: 'success',
+                message: __('No default customer is selected.'),
+            })
+        ));
 
         /**
          * Whenever there is a change
@@ -1168,19 +1138,31 @@ export class POS {
      * set on the order. 
      * @param orderFields Object
      */
-    submitOrder(orderFields = {}) {
+    submitOrder(orderFields: Record<string, any> = {}) {
         return new Promise(async (resolve, reject) => {
+            const skipInstalments = orderFields.skip_instalments === true;
+            const fields = { ...orderFields };
+            delete fields.skip_instalments;
+
             var order = {
                 ...<Order>this.order!.getValue(),
-                ...orderFields
+                ...fields
             };
 
-            let minimalPayment: number;
+            if (skipInstalments) {
+                order.support_instalments = false;
+                order.instalments = [];
+                order.total_instalments = 0;
+            }
 
-            try {
-                minimalPayment = this.resolveMinimalCreditPaymentPercent( order );
-            } catch ( exception ) {
-                return reject( exception );
+            let minimalPayment = 0;
+
+            if (!skipInstalments) {
+                try {
+                    minimalPayment = this.resolveMinimalCreditPaymentPercent( order );
+                } catch ( exception ) {
+                    return reject( exception );
+                }
             }
 
             /**
@@ -1188,22 +1170,34 @@ export class POS {
              * order is not "hold".
              */
             if (order.payment_status !== 'hold') {
-                if (order.payments.length === 0 && order.total > 0 && order.total > order.tendered) {
-                    if (this.options.getValue().ns_orders_allow_partial === 'no') {
-                        const message = __('Partially paid orders are disabled.');
-                        return reject({ status: 'error', message });
-                    } else if (minimalPayment >= 0) {
-                        try {
-                            const result = await this.canProceedAsLaidAway(order);
+                const tendered = Number(order.tendered) || 0;
+                const options = this.options.getValue();
+                const unpaid = (!Array.isArray(order.payments) || order.payments.length === 0) && order.total > 0 && tendered <= 0;
+                const partial = tendered > 0 && tendered < order.total;
 
-                            /**
-                             * the order might have been updated
-                             * by the layaway popup.
-                             */
-                            order = result.data.order;
-                        } catch (exception) {
-                            return reject(exception);
-                        }
+                if (unpaid && !allowsUnpaidOrders(options.ns_orders_allow_unpaid)) {
+                    const message = skipInstalments
+                        ? __(UNPAID_ORDERS_KITCHEN_MESSAGE)
+                        : __('Unable to proceed. Unpaid orders aren\'t allowed. This option could be changed on the settings.');
+                    return reject({ status: 'error', message });
+                }
+
+                if (partial && options.ns_orders_allow_partial === 'no') {
+                    const message = __('Partially paid orders are disabled.');
+                    return reject({ status: 'error', message });
+                }
+
+                if (unpaid && !skipInstalments && minimalPayment >= 0) {
+                    try {
+                        const result = await this.canProceedAsLaidAway(order);
+
+                        /**
+                         * the order might have been updated
+                         * by the layaway popup.
+                         */
+                        order = result.data.order;
+                    } catch (exception) {
+                        return reject(exception);
                     }
                 }
             }
@@ -1251,8 +1245,8 @@ export class POS {
                      * a sound if it's enabled
                      */
                     const url     =   this.options.getValue().ns_pos_complete_sale_audio;
-                    
-                    if ( url.length > 0 ) {
+
+                    if ( typeof url === 'string' && url.length > 0 ) {
                         ( new Audio( url ) ).play();
                     }
                 },
@@ -1444,6 +1438,50 @@ export class POS {
         nsHooks.doAction( 'ns-after-cart-changed' );
     }
 
+    shouldPrintOrder( order ) {
+        const options = this.options.getValue();
+
+        const setting = options.ns_pos_printing_enabled_for || 'only_paid_orders';
+
+        if ( ! order || setting === 'disabled' ) {
+            return false;
+        }
+
+        return setting === 'all_orders'
+            || ( setting === 'partially_paid_orders' && [ 'paid', 'partially_paid' ].includes( order.payment_status ) )
+            || ( setting === 'only_paid_orders' && order.payment_status === 'paid' );
+    }
+
+    /**
+     * Open the receipt in a visible window when printing is enabled.
+     * A hidden iframe that calls window.print() locks the POS until reload.
+     */
+    offerOrderReceipt( order ) {
+        if ( ! order?.id ) {
+            return false;
+        }
+
+        const settings = this.settings.getValue();
+        const template = settings?.urls?.sale_printing_url;
+
+        if ( ! this.shouldPrintOrder( order ) ) {
+            return false;
+        }
+
+        if ( typeof template !== 'string' || template.length === 0 ) {
+            return false;
+        }
+
+        const url = template.replace( '{id}', order.id ).replace( '{reference_id}', order.id );
+        const preview = window.open( url, 'zashpos-receipt', 'noopener,noreferrer,width=520,height=760' );
+
+        if ( ! preview ) {
+            nsSnackBar.info( __( 'The receipt is ready. Allow pop-ups to preview it, or open it from Orders.' ) );
+        }
+
+        return true;
+    }
+
     printOrderReceipt( order, mode ) {
         const options = this.options.getValue();
 
@@ -1483,7 +1521,7 @@ export class POS {
 
         order.change = roundMoney( order.tendered - order.total, this.currencyPrecision() );
 
-        this._order.next(order);
+        this._order.next(publishOrder(order));
     }
 
     setPaymentActive( payment: PaymentType ) {
@@ -1500,6 +1538,42 @@ export class POS {
 
     definedPaymentsType(payments) {
         this._paymentsType.next(payments);
+    }
+
+    /**
+     * Use the configured walk-in customer only when the cart has nobody selected.
+     * A selected customer with missing or invalid payment rules stays selected.
+     */
+    ensureDefaultCustomer() {
+        const order = this.order.getValue();
+
+        if (hasSelectedCustomer(order?.customer)) {
+            return Promise.resolve(order);
+        }
+
+        const id = defaultCustomerId(this.options.getValue().ns_customers_default);
+
+        if (id === null) {
+            return Promise.reject({
+                status: 'error',
+                message: __('No default customer is selected.'),
+            });
+        }
+
+        return new Promise((resolve, reject) => {
+            nsHttpClient.get(`/api/customers/${id}`)
+                .subscribe({
+                    next: (customer) => {
+                        this.selectCustomer(customer).then(resolve, reject);
+                    },
+                    error: (error) => {
+                        reject(error?.message ? error : {
+                            status: 'error',
+                            message: __('Unable to select the default customer. Looks like the customer no longer exists. Consider changing the default customer on the settings.'),
+                        });
+                    },
+                });
+        });
     }
 
     selectCustomer(customer) {
@@ -1796,9 +1870,14 @@ export class POS {
             total_price_net: 0,
             total_price_gross: 0,
             mode: product.mode || 'normal',
+            skipQuantityPrompt: product.skipQuantityPrompt === true,
             $original: product.$original || (() => product),
             $quantities: product.$quantities || undefined
         };
+
+        if ( product.skipQuantityPrompt ) {
+            cartProduct.quantity = Number( product.quantity ) || 1;
+        }
 
         /**
          * will determin if the 
@@ -1860,23 +1939,18 @@ export class POS {
          * If it's the case, we'll have to compare the added product
          * with what already exists and decide to increase the quantity or not.
          */
-        if ( this.settings.getValue().ns_pos_items_merge ) {
-            const existing      =   products.filter( product => {
-                /**
-                 * we might check other arguments
-                 * in case the products doesn't have the same meta.
-                 */
-                return (
-                    product.product_id === cartProduct.product_id &&
-                    product.tax_group_id === cartProduct.tax_group_id &&
-                    product.unit_id === cartProduct.unit_id &&
-                    product.unit_quantity_id === cartProduct.unit_quantity_id &&
-                    nsHooks.applyFilters( 'ns-pos-cart-products-mergeable', true, product, cartProduct )
-                );
-            });
+        const mergeSameLine = shouldMergeCartLine(
+            this.settings.getValue().ns_pos_items_merge,
+            product.mergeSameLine === true
+        );
 
-            if ( existing.length > 0 ) {
-                existing[0].quantity       +=  cartProduct.quantity;
+        if ( mergeSameLine ) {
+            const existingIndex = findMergeableCartIndex( products, cartProduct, ( existingProduct, incoming ) => {
+                return nsHooks.applyFilters( 'ns-pos-cart-products-mergeable', true, existingProduct, incoming );
+            } );
+
+            if ( existingIndex >= 0 ) {
+                products[ existingIndex ].quantity += cartProduct.quantity;
             } else {
                 /**
                  * push the new product
@@ -1911,7 +1985,7 @@ export class POS {
          */
         const url     =   this.options.getValue().ns_pos_new_item_audio;
 
-        if ( url.length > 0 ) {
+        if ( typeof url === 'string' && url.length > 0 ) {
             ( new Audio( url ) ).play();
         }
 

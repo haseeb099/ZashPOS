@@ -99,6 +99,30 @@ class RegisterSessionAuthorizationTest extends TestCase
         app( CashRegistersService::class )->$method( $register, 10, null );
     }
 
+    public function test_opened_register_list_names_the_cashier(): void
+    {
+        $register = $this->openRegister();
+
+        $this->getJson( 'api/cash-registers' )
+            ->assertOk()
+            ->assertJsonFragment( [
+                'id' => $register->id,
+                'used_by_username' => $this->owner->username,
+            ] );
+    }
+
+    public function test_close_register_reports_expected_counted_and_difference(): void
+    {
+        $register = $this->openRegister();
+
+        $result = app( CashRegistersService::class )->closeRegister( $register->fresh(), 40, 'count' );
+
+        $this->assertEqualsWithDelta( 100, (float) $result['data']['expected'], 0.001 );
+        $this->assertEqualsWithDelta( 40, (float) $result['data']['counted'], 0.001 );
+        $this->assertEqualsWithDelta( -60, (float) $result['data']['difference'], 0.001 );
+        $this->assertStringContainsString( '/dashboard/cash-registers/z-report/' . $register->id, $result['data']['z_report_url'] );
+    }
+
     public function test_owner_id_can_be_hydrated_as_a_string(): void
     {
         $register = $this->openRegister();

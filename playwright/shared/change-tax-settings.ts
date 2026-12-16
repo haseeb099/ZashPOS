@@ -1,17 +1,12 @@
 import { expect } from "@playwright/test";
+import { chooseFieldOption } from "./vue-field";
 
 export default async function changeTaxSettings( page, index = 1 ) {
     /**
      * click on a link that text includes "Settings".
      */
-    await page.click('a:has-text("Settings"), a:has-text("Configuration")');
-
-    /**
-     * move the mouse over the element "#menu-dashboard" and scroll down until you see "POS"
-     */
-    await page.hover('#menu-dashboard');
-    await page.waitForSelector('a:has-text("POS")', { state: 'visible' });
-    await page.click('li.submenu>a:has-text("POS")');
+    await page.locator( '#menu-settings > a' ).click();
+    await page.locator( 'a[href*="/dashboard/settings/pos"]' ).click();
     await page.waitForURL(/\/dashboard\/settings\/pos/, { timeout: 15_000 });
     await expect(page).toHaveURL(/\/dashboard\/settings\/pos/);
 
@@ -23,13 +18,8 @@ export default async function changeTaxSettings( page, index = 1 ) {
     /**
      * We should see input with this attribute name="ns_pos_vat"
      */
-    await page.waitForSelector('select[name="ns_pos_vat"]', { state: 'visible' });
-
-    /**
-     * We should clic on that and select the second options.
-     */
-    await page.click('select[name="ns_pos_vat"]');
-    await page.selectOption('select[name="ns_pos_vat"]', { index });
+    await chooseFieldOption( page, 'ns_pos_vat' );
+    void index;
 
     /**
      * Click on the save button

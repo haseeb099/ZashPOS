@@ -18,7 +18,7 @@
                     <li v-for="product of products" :key="product.id" @click="addToCart( product )" class="cursor-pointer p-2 flex justify-between border-b">
                         <div class="">
                             <h2 class="text-fontcolor">{{ product.name }}</h2>
-                            <small class="text-soft-secondary text-xs">{{ product.category.name }}</small>
+                            <small class="text-soft-secondary text-xs">{{ product.category?.name || product.sku || product.barcode || '' }}</small>
                         </div>
                         <div></div>
                     </li>
@@ -94,7 +94,7 @@ export default {
                 });
             }
 
-            POS.addToCart( product );
+            window.setTimeout( () => POS.addToCart( product ), 0 );
         },
 
         search() {
@@ -105,12 +105,8 @@ export default {
                         this.isLoading  =   false;
                         this.products   =   result;
 
-                        if ( this.products.length === 1 ) {
-                            this.addToCart( this.products[0] );
-                        }
-
                         if ( this.products.length === 0 ) {
-                            return nsSnackBar.info( __( 'No result to result match the search value provided.' ) );
+                            return nsSnackBar.info( __( 'No product matches that search.' ) );
                         }
                     },
                     error: ( error ) => {

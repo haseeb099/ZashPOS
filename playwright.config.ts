@@ -46,9 +46,37 @@ export default defineConfig({
          */
         {
             name: 'chromium',
+            testIgnore: [/auth\.spec\.ts/, /oxen-launcher\.spec\.ts/],
             use: {
                 ...devices['Desktop Chrome'],
                 storageState: 'playwright/.auth/user.json',
+            },
+            dependencies: ['setup'],
+        },
+
+        /**
+         * Oxen launcher tests mock the page and need the module build.
+         * They skip when that build is absent, and they do not log in.
+         */
+        {
+            name: 'oxen',
+            testMatch: /oxen-launcher\.spec\.ts/,
+            use: {
+                ...devices['Desktop Chrome'],
+                storageState: { cookies: [], origins: [] },
+            },
+        },
+
+        /**
+         * Sign-in specs use a fresh context. Logging in again on the shared
+         * storageState regenerates that session and logs the other tests out.
+         */
+        {
+            name: 'signin',
+            testMatch: /auth\.spec\.ts/,
+            use: {
+                ...devices['Desktop Chrome'],
+                storageState: { cookies: [], origins: [] },
             },
             dependencies: ['setup'],
         },

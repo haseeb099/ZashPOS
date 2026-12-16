@@ -86,6 +86,11 @@ window.nsMath           =   math
 
 window.Axios.defaults.headers.common['x-requested-with']    =   'XMLHttpRequest';
 window.Axios.defaults.withCredentials                       =   true;
+
+const pageCsrf = ns?.authentication?.csrf;
+if ( pageCsrf ) {
+    window.Axios.defaults.headers.common['X-CSRF-TOKEN'] = pageCsrf;
+}
 window.EchoClass        =   EchoClass;
 
 const nsEvent           =   new EventEmitter;

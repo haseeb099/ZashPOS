@@ -24,13 +24,15 @@ class Authenticate extends Middleware
             return null;
         }
 
-        if ( $request->hasSession() ) {
+        $path = '/' . ltrim( $request->path(), '/' );
+        $isDocument = str_contains( (string) $request->header( 'Accept' ), 'text/html' );
+        $isDashboardPage = $path === '/dashboard' || str_starts_with( $path, '/dashboard/' );
+
+        if ( $request->hasSession() && $isDocument && $isDashboardPage ) {
             $request->session()->put( 'redirect', $request->fullUrl() );
         }
 
-        return ns()->route( 'ns.login', [
-            'redirect' => $request->fullUrl(),
-        ] );
+        return ns()->route( 'ns.login' );
     }
 
     /**

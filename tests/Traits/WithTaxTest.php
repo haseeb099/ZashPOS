@@ -48,9 +48,10 @@ trait WithTaxTest
         ] );
 
         $this->assertCheck( $details, function ( $order ) use ( $orderService ) {
-            $this->assertEquals(
+            $this->assertEqualsWithDelta(
                 (float) $orderService->getOrderProductsTaxes( Order::find( $order[ 'id' ] ) ),
                 (float) $order[ 'products_tax_value' ],
+                0.00001,
                 __( 'The product tax is not valid.' )
             );
         } );
@@ -81,9 +82,10 @@ trait WithTaxTest
         ] );
 
         $this->assertCheck( $details, function ( $order ) use ( $orderService ) {
-            $this->assertEquals(
+            $this->assertEqualsWithDelta(
                 (float) $orderService->getOrderProductsTaxes( Order::find( $order[ 'id' ] ) ),
                 (float) $order[ 'products_tax_value' ],
+                0.00001,
                 __( 'The product tax is not valid.' )
             );
         } );

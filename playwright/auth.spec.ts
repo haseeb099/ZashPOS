@@ -4,14 +4,10 @@ import { LoginPage } from './pages/LoginPage';
 /**
  * Authentication spec
  *
- * These tests exercise the sign-in page directly (no pre-saved auth state)
- * so they are intentionally excluded from the 'chromium' project which uses
- * stored state. Run them separately when needed:
- *
- *   npx playwright test playwright/auth.spec.ts --project=chromium
- *
- * NOTE: The project-level setup (auth.setup.ts) still handles saving session
- * state. These tests use a fresh browser context each time.
+ * These tests exercise the sign-in page on the `signin` project, which
+ * starts from an empty browser context. They must not reuse the shared
+ * storageState: a successful login regenerates that session and the
+ * later dashboard and POS tests land on /sign-in.
  */
 
 test.describe('Sign-in page', () => {
@@ -28,6 +24,11 @@ test.describe('Sign-in page', () => {
     test('shows a "forgot password" link', async ({ page }) => {
         const loginPage = new LoginPage(page);
         await loginPage.goto();
+
+        // The link is rendered only when ns_recovery_enabled is yes.
+        if (await loginPage.forgotPasswordLink.count() === 0) {
+            test.skip(true, 'Password recovery is disabled (ns_recovery_enabled is not yes).');
+        }
 
         await expect(loginPage.forgotPasswordLink).toBeVisible();
         await expect(loginPage.forgotPasswordLink).toHaveAttribute('href', /password-lost/);

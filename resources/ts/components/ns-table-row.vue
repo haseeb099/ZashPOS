@@ -6,7 +6,7 @@
         <td v-if="prependOptions && showOptions" class="font-sans p-1">
             <div class=""> <!-- flex items-center justify-center -->
                 <button @click="toggleMenu( $event )" :class="row.$toggled ? 'active': ''" class="ns-inset-button outline-hidden rounded-full w-24 text-xs m-1 p-1 border"><i class="las la-ellipsis-h"></i> {{ __( 'Options' ) }}</button>
-                <div @click="toggleMenu( $event )" v-if="row.$toggled" class="absolute w-full h-full z-10 top-0 left-0"></div>
+                <div @click="toggleMenu( $event )" v-if="row.$toggled" class="fixed inset-0 z-40"></div>
                 <div class="dropdown-holder">
                     <!-- @todo: Move to decoupled component -->
                     <div v-if="row.$toggled" class="zoom-in-entrance anim-duration-300 ns-menu-wrapper hidden z-50 origin-top-left mt-2">
@@ -27,10 +27,13 @@
             </div>
         </td>
         <td :key="identifier" v-for="(column, identifier) of columns" class="font-sans p-1">
-            <template v-if="row[ identifier ] && row[ identifier ].type && row[ identifier ].type === 'link'">
-                <a target="_blank" :href="row[ identifier ].href" v-html="sanitizeHTML( row[ identifier ].label )"></a>
+            <template v-if="cellLink( row[ identifier ] )">
+                <a class="relative z-30 text-primary underline" :target="cellLink( row[ identifier ] ).target || '_self'" :href="cellLink( row[ identifier ] ).href" v-html="sanitizeHTML( cellLink( row[ identifier ] ).label )"></a>
             </template>
-            <template v-if="typeof row[ identifier ] === 'string' || typeof row[ identifier ] === 'number'">
+            <template v-else-if="crudBlankDateCell( identifier, row[ identifier ] )">
+                <div>—</div>
+            </template>
+            <template v-else-if="typeof row[ identifier ] === 'string' || typeof row[ identifier ] === 'number'">
                 <template v-if="column.attributes && column.attributes.length > 0">
                     <h3 class="fond-bold text-lg" v-html="sanitizeHTML( row[ identifier ] )"></h3>
                     <div class="flex md:-mx-1 md:flex-wrap flex-col md:flex-row text-xs">
@@ -43,14 +46,14 @@
                     <div v-html="sanitizeHTML( row[ identifier ] )"></div>
                 </template>
             </template>
-            <template v-if="row[ identifier ] === null">
+            <template v-else-if="row[ identifier ] === null">
                 <div>{{ __( 'Undefined' ) }}</div>
             </template>
         </td>
         <td v-if="!prependOptions && showOptions" class="font-sans p-1 flex flex-col items-center justify-center">
             <div class=""> <!-- flex items-center justify-center -->
                 <button @click="toggleMenu( $event )" :class="row.$toggled ? 'active': ''" class="ns-inset-button outline-hidden rounded-full w-24 text-sm p-1 border"><i class="las la-ellipsis-h"></i> {{ __( 'Options' ) }}</button>
-                <div @click="toggleMenu( $event )" v-if="row.$toggled" class="absolute w-full h-full z-10 top-0 left-0"></div>
+                <div @click="toggleMenu( $event )" v-if="row.$toggled" class="fixed inset-0 z-40"></div>
                 <div class="dropdown-holder">
                     <div v-if="row.$toggled" class="zoom-in-entrance anim-duration-300 z-50 origin-bottom-right mt-2 -ml-31 w-56 absolute rounded-md shadow-lg ns-menu-wrapper">
                         <div class="rounded-md">
@@ -74,6 +77,7 @@
 import { nsHttpClient, nsSnackBar } from "~/bootstrap";
 import { __ } from '~/libraries/lang';
 import { sanitizeHTML } from '~/libraries/sanitize';
+import { crudBlankDateCell, crudCellLink } from '~/libraries/crud-cell.js';
 import NsPosConfirmPopup from "~/popups/ns-pos-confirm-popup.vue";
 
 declare const nsEvent;
@@ -93,7 +97,11 @@ export default {
     },
     methods: {
         __,
+        crudBlankDateCell,
         sanitizeHTML,
+        cellLink( value ) {
+            return crudCellLink( value );
+        },
         getElementOffset(el) {
             const rect = el.getBoundingClientRect();
             

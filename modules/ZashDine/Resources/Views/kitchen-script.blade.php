@@ -18,10 +18,12 @@
         order: @json( __m( 'Order', 'ZashDine' ) ),
         startPreparing: @json( __m( 'Start preparing', 'ZashDine' ) ),
         markReady: @json( __m( 'Mark ready', 'ZashDine' ) ),
+        markServed: @json( __m( 'Served', 'ZashDine' ) ),
         reject: @json( __m( 'Reject', 'ZashDine' ) ),
         pending: @json( __m( 'Pending', 'ZashDine' ) ),
         preparing: @json( __m( 'Preparing', 'ZashDine' ) ),
         ready: @json( __m( 'Ready', 'ZashDine' ) ),
+        served: @json( __m( 'Served', 'ZashDine' ) ),
         rejected: @json( __m( 'Rejected', 'ZashDine' ) ),
         rejectKeepsBill: @json( __m( 'Rejection keeps the meal on the bill. Use Floor cancel to remove charges.', 'ZashDine' ) ),
         updating: @json( __m( 'Updating…', 'ZashDine' ) ),
@@ -337,6 +339,13 @@
                                 :disabled="busyId === ticket.id"
                                 @click="transition(ticket, 'ready')"
                             >@{{ busyId === ticket.id ? labels.updating : labels.markReady }}</button>
+                            <button
+                                type="button"
+                                class="rounded px-3 py-1 text-sm bg-info-tertiary text-info-primary disabled:opacity-50"
+                                v-if="canTransition(ticket, 'served')"
+                                :disabled="busyId === ticket.id"
+                                @click="transition(ticket, 'served')"
+                            >@{{ busyId === ticket.id ? labels.updating : labels.markServed }}</button>
                             <button
                                 type="button"
                                 class="rounded px-3 py-1 text-sm bg-error-tertiary text-error-primary disabled:opacity-50"

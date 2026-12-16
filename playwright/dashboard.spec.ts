@@ -37,8 +37,8 @@ test.describe('Dashboard', () => {
     });
 
     test('unauthenticated request for /dashboard redirects to sign-in', async ({ browser }) => {
-        // Use a brand-new context with no cookies – simulates a logged-out user
-        const ctx  = await browser.newContext();
+        // An empty storageState overrides the chromium project's saved session.
+        const ctx  = await browser.newContext({ storageState: { cookies: [], origins: [] } });
         const page = await ctx.newPage();
 
         await page.goto('/dashboard');
@@ -58,8 +58,8 @@ test.describe('Dashboard – sub-sections', () => {
         await dashboard.navigateTo('products');
         await dashboard.waitForHydration();
 
-        // ns-crud table component should be in the DOM
-        const crudTable = page.locator('ns-crud, [class*="crud"]').first();
+        // Vue replaces <ns-crud> with the #crud-table root.
+        const crudTable = page.locator('#crud-table');
         await expect(crudTable).toBeVisible({ timeout: 10_000 });
     });
 
@@ -68,7 +68,7 @@ test.describe('Dashboard – sub-sections', () => {
         await dashboard.navigateTo('orders');
         await dashboard.waitForHydration();
 
-        const crudTable = page.locator('ns-crud, [class*="crud"]').first();
+        const crudTable = page.locator('#crud-table');
         await expect(crudTable).toBeVisible({ timeout: 10_000 });
     });
 
@@ -77,7 +77,7 @@ test.describe('Dashboard – sub-sections', () => {
         await dashboard.navigateTo('customers');
         await dashboard.waitForHydration();
 
-        const crudTable = page.locator('ns-crud, [class*="crud"]').first();
+        const crudTable = page.locator('#crud-table');
         await expect(crudTable).toBeVisible({ timeout: 10_000 });
     });
 });

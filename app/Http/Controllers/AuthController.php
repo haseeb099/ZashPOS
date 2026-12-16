@@ -128,7 +128,7 @@ class AuthController extends Controller
         $request->session()->flush();
         $request->cookie( 'nexopos_session', null, 0 );
 
-        return redirect( ns()->route( 'ns.dashboard.home' ) );
+        return redirect( ns()->route( 'ns.login' ) );
     }
 
     public function updateDatabase()
@@ -191,16 +191,19 @@ class AuthController extends Controller
             throw new NotAllowedException( __( 'Unable to login, the provided account is not active.' ) );
         }
 
-        $intended = $request->session()->get( 'redirect', url( '/' ) );
+        $intended = $request->session()->pull( 'redirect' );
+        $redirectTo = ns()->route( 'ns.dashboard.home' );
+
+        if ( is_string( $intended ) && str_starts_with( $intended, url( '/dashboard' ) ) ) {
+            $redirectTo = $intended;
+        }
 
         event( new AfterSuccessfulLoginEvent( Auth::user() ) );
 
         return JsonResponse::success(
             message: __( 'You have been successfully connected.' ),
             data: [
-                'redirectTo' => Hook::filter( 'ns-login-redirect',
-                    ( $intended ) === url( '/' ) ? ns()->route( 'ns.dashboard.home' ) : $intended
-                ),
+                'redirectTo' => Hook::filter( 'ns-login-redirect', $redirectTo ),
             ]
         );
     }

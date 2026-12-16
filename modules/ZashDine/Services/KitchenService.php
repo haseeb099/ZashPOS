@@ -37,6 +37,9 @@ class KitchenService
             OrderItem::STATUS_READY,
             OrderItem::STATUS_REJECTED,
         ],
+        OrderItem::STATUS_READY => [
+            OrderItem::STATUS_SERVED,
+        ],
     ];
 
     public function resolveKitchenIdForOrderProduct( OrderProduct $orderProduct ): ?int
@@ -259,7 +262,11 @@ class KitchenService
             );
         }
 
-        if ( ! ns()->allowedTo( ['zash.dine.chef', 'zash.dine.manage'] ) ) {
+        $canRunKitchen = ns()->allowedTo( [ 'zash.dine.chef', 'zash.dine.manage' ] );
+        $canMarkServed = $toStatus === OrderItem::STATUS_SERVED
+            && ns()->allowedTo( [ 'zash.dine.waiter', 'zash.dine.chef', 'zash.dine.manage' ] );
+
+        if ( ! $canRunKitchen && ! $canMarkServed ) {
             throw new NotAllowedException(
                 __m( 'You are not allowed to update kitchen meal status.', 'ZashDine' )
             );

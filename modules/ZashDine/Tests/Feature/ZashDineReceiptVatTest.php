@@ -64,6 +64,7 @@ final class ZashDineReceiptVatTest extends TestCase
     {
         parent::setUp();
 
+        $this->pinCurrencyPrecision( 5 );
         $this->count = 1;
         $this->shouldMakePayment = false;
         $this->processCoupon = false;
@@ -73,6 +74,8 @@ final class ZashDineReceiptVatTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->restoreCurrencyPrecision();
+
         if ( $this->cleanupMealId !== null && Schema::hasTable( 'zash_dine_product_modifier_groups' ) ) {
             DB::table( 'zash_dine_product_modifier_groups' )
                 ->where( 'product_id', $this->cleanupMealId )

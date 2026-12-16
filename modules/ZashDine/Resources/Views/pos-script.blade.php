@@ -213,6 +213,276 @@
             } );
         } );
 
+        const sendKitchenLabel = @json( __m( 'Send to kitchen', 'ZashDine' ) );
+        const sendKitchenNeedItems = @json( __m( 'Add a product before sending the order to the kitchen.', 'ZashDine' ) );
+        const sendKitchenFailed = @json( __m( 'Unable to send this order to the kitchen.', 'ZashDine' ) );
+        const sendKitchenNoCustomer = @json( __m( 'No default customer is selected.', 'ZashDine' ) );
+        const tableLabelText = @json( __m( 'Table', 'ZashDine' ) );
+
+        const SendToKitchenButton = {
+            name: 'zash-dine-send-kitchen',
+            props: [ 'order' ],
+            data() {
+                return {
+                    liveOrder: null,
+                    subscription: null,
+                };
+            },
+            computed: {
+                currentOrder() {
+                    return this.liveOrder || this.order || {};
+                },
+                isDineIn() {
+                    const order = this.currentOrder;
+
+                    return order?.type?.identifier === 'dine-in' || Number( order?.zash_dine_table_id ) > 0;
+                },
+            },
+            mounted() {
+                if ( typeof POS?.order?.subscribe === 'function' ) {
+                    this.subscription = POS.order.subscribe( ( order ) => {
+                        this.liveOrder = order;
+                    } );
+                }
+            },
+            unmounted() {
+                if ( this.subscription && typeof this.subscription.unsubscribe === 'function' ) {
+                    this.subscription.unsubscribe();
+                }
+            },
+            methods: {
+                async send() {
+                    const products = typeof POS.products?.getValue === 'function' ? POS.products.getValue() : [];
+
+                    if ( ! products.length ) {
+                        nsSnackBar.error( sendKitchenNeedItems );
+                        return;
+                    }
+
+                    const order = POS.order.getValue();
+                    const params = new URLSearchParams( window.location.search );
+                    const urlTable = Number( params.get( 'table' ) || 0 );
+
+                    if ( urlTable > 0 && ! order.zash_dine_table_id ) {
+                        order.zash_dine_table_id = urlTable;
+                        order.zash_dine_table_name = params.get( 'table_name' ) || '';
+                    }
+
+                    if ( order?.type?.identifier !== 'dine-in' ) {
+                        const types = POS.types?.getValue ? POS.types.getValue() : {};
+                        const dineIn = Object.values( types ).find( ( type ) => type?.identifier === 'dine-in' );
+
+                        if ( dineIn ) {
+                            order.type = dineIn;
+                        }
+                    }
+
+                    POS.order.next( order );
+
+                    if ( typeof POS.ensureDefaultCustomer === 'function' ) {
+                        try {
+                            await POS.ensureDefaultCustomer();
+                        } catch ( error ) {
+                            nsSnackBar.error( error?.message || sendKitchenNoCustomer );
+                            return;
+                        }
+                    }
+
+                    const loading = Popup.show( window.nsPOSLoadingPopup );
+
+                    // Unpaid dine-in, no instalment prompt. Totals stay as the POS computed them.
+                    POS.submitOrder({ payment_status: 'unpaid', skip_instalments: true }).then( ( result ) => {
+                        try {
+                            loading.close();
+                        } catch ( exception ) {
+                            // The loading popup can already be gone after a fast response.
+                        }
+
+                        nsSnackBar.success( result?.message || sendKitchenLabel );
+                    }, ( error ) => {
+                        try {
+                            loading.close();
+                        } catch ( exception ) {
+                            // Keep the error visible even if the popup shell is missing.
+                        }
+
+                        nsSnackBar.error( error?.message || sendKitchenFailed );
+                    } );
+                },
+            },
+            template: `
+                <div v-if="isDineIn" v-on:click="send" id="send-kitchen-button" class="flex-shrink-0 w-1/4 flex items-center font-bold cursor-pointer justify-center bg-amber-600 text-white border-r border-amber-700 flex-auto">
+                    <i class="mr-2 text-2xl lg:text-xl las la-utensils"></i>
+                    <span class="text-lg hidden md:inline lg:text-2xl">${sendKitchenLabel}</span>
+                </div>
+            `,
+        };
+
+        const kitchenButton = typeof window.markRaw === 'function'
+            ? window.markRaw( SendToKitchenButton )
+            : SendToKitchenButton;
+
+        const registerSendButton = () => {
+            const buttons = POS.cartButtons.getValue() || {};
+
+            if ( buttons.zashDineSendKitchen ) {
+                return;
+            }
+
+            buttons.zashDineSendKitchen = kitchenButton;
+            POS.cartButtons.next( buttons );
+        };
+
+        registerSendButton();
+
+        nsHooks.addAction( 'ns-after-cart-reset', 'zash-dine/send-kitchen', registerSendButton, 30 );
+
+        const TableLabel = {
+            name: 'zash-dine-table-label',
+            props: [ 'order' ],
+            data() {
+                return {
+                    liveOrder: null,
+                    subscription: null,
+                };
+            },
+            computed: {
+                label() {
+                    const order = this.liveOrder || this.order || {};
+                    const dineIn = order?.type?.identifier === 'dine-in' || Number( order?.zash_dine_table_id ) > 0;
+
+                    if ( ! dineIn ) {
+                        return '';
+                    }
+
+                    const name = order.zash_dine_table_name || '';
+
+                    if ( name ) {
+                        return name;
+                    }
+
+                    const id = Number( order.zash_dine_table_id || 0 );
+
+                    return id > 0 ? '#' + id : '';
+                },
+            },
+            mounted() {
+                if ( typeof POS?.order?.subscribe === 'function' ) {
+                    this.subscription = POS.order.subscribe( ( order ) => {
+                        this.liveOrder = order;
+                    } );
+                }
+            },
+            unmounted() {
+                if ( this.subscription && typeof this.subscription.unsubscribe === 'function' ) {
+                    this.subscription.unsubscribe();
+                }
+            },
+            template: `
+                <div v-if="label" id="zash-dine-table-label" class="flex items-center px-3 font-semibold text-fontcolor">
+                    ${tableLabelText}: @{{ label }}
+                </div>
+            `,
+        };
+
+        const tableLabel = typeof window.markRaw === 'function'
+            ? window.markRaw( TableLabel )
+            : TableLabel;
+
+        const registerTableLabel = () => {
+            const buttons = POS.cartHeaderButtons?.getValue ? ( POS.cartHeaderButtons.getValue() || {} ) : {};
+
+            if ( buttons.zashDineTableLabel ) {
+                return;
+            }
+
+            buttons.zashDineTableLabel = tableLabel;
+
+            if ( typeof POS.cartHeaderButtons?.next === 'function' ) {
+                POS.cartHeaderButtons.next( buttons );
+            }
+        };
+
+        registerTableLabel();
+
+        nsHooks.addAction( 'ns-after-cart-reset', 'zash-dine/table-label', registerTableLabel, 35 );
+
+        const requestedTable = () => {
+            const params = new URLSearchParams( window.location.search );
+            const id = Number( params.get( 'table' ) || 0 );
+
+            if ( ! id ) {
+                return null;
+            }
+
+            return {
+                id,
+                name: params.get( 'table_name' ) || '',
+            };
+        };
+
+        let applyingTable = false;
+
+        const applyTableFromUrl = () => {
+            if ( applyingTable || typeof POS.order?.getValue !== 'function' ) {
+                return;
+            }
+
+            const requested = requestedTable();
+
+            if ( ! requested ) {
+                return;
+            }
+
+            const types = POS.types?.getValue ? POS.types.getValue() : {};
+            const dineIn = Object.values( types ).find( ( type ) => type?.identifier === 'dine-in' );
+
+            if ( ! dineIn ) {
+                return;
+            }
+
+            applyingTable = true;
+
+            try {
+                const selected = Object.values( types ).find( ( type ) => type?.selected && type.identifier === 'dine-in' );
+
+                if ( ! selected ) {
+                    Object.values( types ).forEach( ( type ) => {
+                        type.selected = type.identifier === 'dine-in';
+                    } );
+
+                    if ( typeof POS.types?.next === 'function' ) {
+                        POS.types.next( types );
+                    }
+                }
+
+                const order = POS.order.getValue();
+
+                if (
+                    order?.type?.identifier === 'dine-in'
+                    && Number( order.zash_dine_table_id ) === requested.id
+                    && ( order.zash_dine_table_name || '' ) === requested.name
+                ) {
+                    return;
+                }
+
+                order.type = dineIn;
+                order.zash_dine_table_id = requested.id;
+                order.zash_dine_table_name = requested.name;
+                POS.order.next( order );
+            } finally {
+                applyingTable = false;
+            }
+        };
+
+        nsHooks.addAction( 'ns-after-cart-reset', 'zash-dine/open-table', applyTableFromUrl, 40 );
+
+        if ( typeof POS.types?.subscribe === 'function' ) {
+            POS.types.subscribe( () => applyTableFromUrl() );
+        }
+
+        applyTableFromUrl();
+
         nsHooks.addAction( 'ns-order-before-submit', 'zash-dine/require-table', ( order ) => {
             if ( order?.type?.identifier !== 'dine-in' ) {
                 return;
@@ -251,10 +521,13 @@
                 });
             } );
 
-            const wrapped = function () {
-                const order = POS.order.getValue();
+            const wrapped = function ( orderFields = {} ) {
+                const order = {
+                    ...POS.order.getValue(),
+                    ...( orderFields || {} ),
+                };
 
-                return restoreTable( order ).then( () => submitOrder() );
+                return restoreTable( order ).then( () => submitOrder( orderFields ) );
             };
 
             wrapped.zashDineRestoresTable = true;

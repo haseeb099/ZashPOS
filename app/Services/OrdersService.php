@@ -1208,7 +1208,10 @@ class OrdersService
             ) {
                 throw new NotAllowedException( __( 'Unable to proceed. Partially paid orders aren\'t allowed. This option could be changed on the settings.' ) );
             } elseif (
-                $this->__ordersOptionDisabled( 'ns_orders_allow_incomplete', true ) &&
+                (
+                    $this->__ordersOptionDisabled( 'ns_orders_allow_incomplete', 'yes' )
+                    || $this->__ordersOptionDisabled( 'ns_orders_allow_unpaid', 'yes' )
+                ) &&
                 $totalPayments === 0
             ) {
                 throw new NotAllowedException( __( 'Unable to proceed. Unpaid orders aren\'t allowed. This option could be changed on the settings.' ) );
@@ -1962,6 +1965,12 @@ class OrdersService
      */
     public function updateDeliveryStatus( Order $order ): void
     {
+        if ( $order->type === 'dine-in' ) {
+            $order->delivery_status = 'not-available';
+
+            return;
+        }
+
         if ( in_array( $order->type, [ 'delivery', 'takeaway' ] ) ) {
             if ( $order->type === 'delivery' ) {
                 $order->delivery_status = 'pending';

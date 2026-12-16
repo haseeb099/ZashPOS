@@ -65,6 +65,7 @@
                                 <tr>
                                     <th class="border p-2 text-left">{{ __( 'Product' ) }}</th>
                                     <th class="border p-2 text-left">{{ __( 'Unit' ) }}</th>
+                                    <th width="140" class="border p-2 text-left">{{ __( 'Status' ) }}</th>
                                     <th width="150" class="border p-2 text-right">{{ __( 'Threshold' ) }}</th>
                                     <th width="150" class="border border-info-secondary bg-info-primary p-2 text-right">{{ __( 'Quantity' ) }}</th>
                                     <th width="150" class="border border-success-secondary bg-success-primary p-2 text-right">{{ __( 'Price' ) }}</th>
@@ -72,13 +73,14 @@
                             </thead>
                             <tbody>
                                 <tr v-if="products.length === 0">
-                                    <td colspan="4" class="p-2 border text-center">
+                                    <td colspan="6" class="p-2 border text-center">
                                         <span>{{ __( 'There is no product to display...' ) }}</span>
                                     </td>
                                 </tr>
-                                <tr :key="key" v-for="(unitQuantity,key) of products" class="text-sm">
+                                <tr :key="key" v-for="(unitQuantity,key) of products" class="text-sm" :class="parseFloat(unitQuantity.quantity) <= 0 ? 'bg-error-primary' : 'bg-warning-primary'">
                                     <td class="p-2 border">{{ unitQuantity.product.name }}</td>
                                     <td class="p-2 border">{{ unitQuantity.unit.name }}</td>
+                                    <td class="p-2 border">{{ unitQuantity.stock_flag }}</td>
                                     <td class="p-2 border text-right">{{ unitQuantity.low_quantity }}</td>
                                     <td class="p-2 border text-right">{{ unitQuantity.quantity }}</td>
                                     <td class="p-2 border border-success-secondary bg-success-primary text-right">{{ nsCurrency( unitQuantity.quantity * unitQuantity.sale_price ) }}</td>
@@ -114,7 +116,7 @@
                                             </td>
                                             <td class="p-2 border">{{ unitQuantity.unit.name }}</td>
                                             <td class="p-2 border text-right">{{ nsCurrency( unitQuantity.sale_price ) }}</td>
-                                            <td class="p-2 border text-right">{{ unitQuantity.quantity }}</td>
+                                            <td class="p-2 border text-right" :class="isLowStock( unitQuantity ) ? 'bg-warning-primary font-semibold' : ''">{{ unitQuantity.quantity }}</td>
                                             <td class="p-2 border text-right">{{ nsCurrency( unitQuantity.quantity * unitQuantity.sale_price ) }}</td>
                                         </tr>
                                     </template>
@@ -167,11 +169,11 @@ export default {
             ns: window.ns,
             products: [],
             options: [{
-                label: __( 'Stock Report' ),
-                value: 'stock_report',
-            },{
                 label: __( 'Low Stock Report' ),
                 value: 'low_stock',
+            },{
+                label: __( 'Stock Report' ),
+                value: 'stock_report',
             }],
             stockReportResult: {},
             reportType: '',
@@ -351,6 +353,20 @@ export default {
             }
 
             return 0;
+        },
+        isLowStock( unitQuantity ) {
+            const quantity = parseFloat( unitQuantity.quantity );
+            const threshold = parseFloat( unitQuantity.low_quantity );
+
+            if ( ! Number.isFinite( quantity ) ) {
+                return false;
+            }
+
+            if ( quantity <= 0 ) {
+                return true;
+            }
+
+            return !! unitQuantity.stock_alert_enabled && Number.isFinite( threshold ) && quantity <= threshold;
         },
         loadReport() {
             nsHttpClient.post( '/api/reports/low-stock', {

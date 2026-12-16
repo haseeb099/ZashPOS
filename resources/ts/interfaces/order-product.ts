@@ -22,6 +22,10 @@ export interface OrderProduct extends Product {
     product_type: 'product' | 'dynamic';
     rate?: number;
     quantity: number;
+    /**
+     * Barcode scans set this so the quantity keypad does not capture the next scan.
+     */
+    skipQuantityPrompt?: boolean;
     product?: Product;
     $quantities?: () => ProductUnitQuantity
 }

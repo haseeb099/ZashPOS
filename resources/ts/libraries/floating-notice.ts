@@ -128,7 +128,7 @@
             
             if ( document.getElementById( 'floating-notice-wrapper' ) === null ) {
                 const parsed    =   (new DOMParser).parseFromString(`
-                <div id="floating-notice-wrapper" class="absolute bottom-0 right-0 flex justify-between items-end p-4 flex-col">
+                <div id="floating-notice-wrapper" class="pointer-events-none fixed bottom-0 right-0 z-40 flex max-w-full flex-col items-end overflow-x-hidden p-4">
                 
                 </div>
                 `, 'text/html' );

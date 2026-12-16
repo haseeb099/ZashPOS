@@ -106,7 +106,10 @@ export default {
                 });
         }
 
-        this.loadNotifications();
+        nsHttpClient.get( '/sanctum/csrf-cookie' ).subscribe( {
+            next: () => this.loadNotifications(),
+            error: () => this.loadNotifications(),
+        } );
     },
     unmounted() {
         clearInterval( this.interval );
@@ -196,14 +199,26 @@ export default {
             }
         },
 
-        loadNotifications() {
+        loadNotifications( attempt = 0 ) {
             nsHttpClient.get( '/api/notifications' )
                 .subscribe({
                     next: notifications => {
                         this.notifications  =   notifications;
                     },
                     error: error => {
-                        nsSnackBar.error( error?.message || __( 'An unexpected error occurred.' ) );
+                        const message = String( error?.message || '' );
+                        const unauthenticated = error?.status === 401 || /unauthenticated/i.test( message );
+
+                        if ( unauthenticated && attempt < 1 ) {
+                            window.setTimeout( () => this.loadNotifications( attempt + 1 ), 400 );
+                            return;
+                        }
+
+                        if ( unauthenticated ) {
+                            return;
+                        }
+
+                        nsSnackBar.error( message || __( 'An unexpected error occurred.' ) );
                     }
                 })
         },

@@ -16,30 +16,33 @@
                 </div>
                 <div id="change" class="h-16 flex justify-between items-center border elevation-surface warning text-xl md:text-3xl p-2">
                     <span>{{ __( 'Change' ) }} : </span>
-                    <span>{{ nsCurrency( order.change ) }}</span>
+                    <span>{{ nsCurrency( order.change > 0 ? order.change : 0 ) }}</span>
                 </div>
                 <div id="change" class="col-span-2 h-16 flex justify-between items-center elevation-surface border text-xl md:text-3xl p-2">
                     <span>{{ __( 'Screen' ) }} : </span>
-                    <span>{{ nsCurrency( backValue / number ) }}</span>
+                    <span>{{ nsCurrency( decimalKeypadNumber( backValue ) ) }}</span>
                 </div>
             </div>
         </div>
         <div class="px-2 pb-2">
             <div class="-mx-2 flex flex-wrap">
                 <div class="pl-2 pr-1 flex-auto">
-                    <div id="numpad" class="grid grid-flow-row grid-cols-3 gap-2 grid-rows-3" style="padding: 1px">
-                        <div
-                            @click="inputValue( key )"
-                            :key="index"
-                            v-for="(key,index) of keys"
-                            style="margin:-1px;"
-                            class="ns-numpad-key text-2xl border h-16 flex items-center justify-center cursor-pointer">
-                            <span v-if="key.value !== undefined">{{ key.value }}</span>
-                            <i v-if="key.icon" class="las" :class="key.icon"></i>
+                    <div id="numpad" class="flex flex-col gap-2">
+                        <div class="grid grid-cols-3 gap-2">
+                            <div
+                                @click="inputValue( key )"
+                                :key="index"
+                                v-for="(key,index) of keys"
+                                :data-cash-key="key.identifier"
+                                class="ns-numpad-key text-2xl border h-16 flex items-center justify-center cursor-pointer">
+                                <span v-if="key.value !== undefined">{{ key.value }}</span>
+                                <i v-if="key.icon" class="las" :class="key.icon"></i>
+                            </div>
                         </div>
                         <div
                             @click="makeFullPayment()"
-                            class="hover:bg-green-500 col-span-3 bg-success-secondary border-success-tertiary text-2xl text-white border h-16 flex items-center justify-center cursor-pointer">
+                            data-cash-key="full"
+                            class="hover:bg-green-500 bg-success-secondary border-success-tertiary text-2xl text-white border h-16 flex items-center justify-center cursor-pointer">
                             {{ __( 'Full Payment' ) }}</div>
                     </div>
                 </div>
@@ -64,6 +67,7 @@ import nsPosConfirmPopupVue from '~/popups/ns-pos-confirm-popup.vue';
 import { __ } from '~/libraries/lang';
 import { nsSnackBar } from '~/bootstrap';
 import { nsCurrency } from '~/filters/currency';
+import { applyDecimalKey, decimalKeypadNumber } from '~/libraries/decimal-keypad';
 
 export default {
     name: 'sample-payment',
@@ -71,12 +75,6 @@ export default {
     data() {
         return {
             backValue: '0',
-            number: parseInt(
-                1 + ( new Array( parseInt( ns.currency.ns_currency_precision ) ) )
-                .fill('')
-                .map( _ => 0 )
-                .join('')
-            ),
             order: null,
             settings: {},
             settingsSubscription: null,
@@ -87,7 +85,7 @@ export default {
                 ...([7,8,9].map( key => ({ identifier: key, value: key }))),
                 ...([4,5,6].map( key => ({ identifier: key, value: key }))),
                 ...([1,2,3].map( key => ({ identifier: key, value: key }))),
-                ...[{ identifier: 'backspace', icon : 'la-backspace' },{ identifier: 0, value: 0 }, { identifier: 'next', icon: 'la-share' }],
+                ...[{ identifier: 'dot', value: '.' },{ identifier: 0, value: 0 },{ identifier: 'backspace', icon : 'la-backspace' }, { identifier: 'next', icon: 'la-share' }],
             ]
         }
     },
@@ -151,6 +149,7 @@ export default {
     methods: {
         __,
         nsCurrency,
+        decimalKeypadNumber,
         toggleDiscount() {
             if ( this.settings.cart_discount !== undefined && this.settings.cart_discount === true ) {
                 Popup.show( nsPosDiscountPopupVue, {
@@ -164,24 +163,34 @@ export default {
                 return nsSnackBar.error( __( `You're not allowed to add a discount on the cart.` ) );
             }
         },
+        amountDue( order ) {
+            return Math.max( 0, Number( order?.total || 0 ) - Number( order?.tendered || 0 ) );
+        },
         makeFullPayment() {
-            const order     =   POS.order.getValue();
+            const order = POS.order.getValue();
+            const due = this.amountDue( order );
+
+            if ( due <= 0 ) {
+                this.backValue = '0';
+                this.allSelected = true;
+                this.$emit( 'submit' );
+
+                return;
+            }
+
             Popup.show( nsPosConfirmPopupVue, {
                 title: __( 'Confirm Full Payment' ),
-                message: __( 'A full payment will be made using {paymentType} for {total}' )
+                message: __( 'Pay the remaining {amount} with {paymentType}. The amount on the screen is replaced by what is still due.' )
                     .replace( '{paymentType}', this.label )
-                    .replace( '{total}', nsCurrency( this.order.total ) ),
+                    .replace( '{amount}', nsCurrency( due ) ),
                 onAction: ( action ) => {
                     if ( action ) {
-                        const order     =   POS.order.getValue();
+                        const fresh = POS.order.getValue();
+                        const balance = this.amountDue( fresh );
 
-                        /**
-                         * to avoid inputing
-                         * new amount when first payment fails.
-                         */
-                        if ( order.tendered < order.total ) {
+                        if ( balance > 0 ) {
                             POS.addPayment({
-                                value: this.order.total - order.tendered,
+                                value: balance,
                                 identifier: this.identifier,
                                 selected: false,
                                 label: this.label,
@@ -190,56 +199,45 @@ export default {
                         }
 
                         this.$emit( 'submit' );
-                        this.backValue     =   '0';
+                        this.backValue = '0';
+                        this.allSelected = true;
                     }
                 }
             })
         },
         increaseBy( key ) {
-            let number    =   parseInt(
-                1 + ( new Array( this.cursor ) )
-                .fill('')
-                .map( _ => 0 )
-                .join('')
-            );
-
-            this.backValue      =   (( parseFloat( key.value ) * number ) + ( parseFloat( this.backValue ) || 0 ) ).toString();
-            this.allSelected    =   false;
+            const next = decimalKeypadNumber( String( this.backValue ) ) + ( parseFloat( key.value ) || 0 );
+            this.backValue = String( next );
+            this.allSelected = false;
         },
 
         inputValue( key ) {
             if ( key.identifier === 'next' ) {
+                const amount = decimalKeypadNumber( String( this.backValue ) );
+
+                if ( amount <= 0 ) {
+                    return nsSnackBar.error( __( 'Please provide a valid amount.' ) );
+                }
+
+                /**
+                 * Record only the typed tender. Full Payment is the control that
+                 * pays the remaining balance.
+                 */
                 POS.addPayment({
-                    value: parseFloat( this.backValue / this.number ),
+                    value: amount,
                     identifier: this.identifier,
                     selected: false,
                     label: this.label,
                     readonly: false,
                 });
-                this.backValue     =   '0';
-            } else if ( key.identifier === 'backspace' ) {
-                if ( this.allSelected ) {
-                    this.backValue      =   '0';
-                    this.allSelected    =   false;
-                } else {
-                    this.backValue      =   this.backValue.slice(0, -1);
-                }
-            } else if ( key.value.toString().match( /^\d+$/ ) ) {
-                if ( this.allSelected ) {
-                    this.backValue      =   key.value.toString();
-                    this.allSelected    =   false;
-                } else {
-                    this.backValue      +=  key.value.toString();
-
-                    if ( this.mode === 'percentage' ) {
-                        this.backValue = this.backValue > 100 ? 100 : this.backValue;
-                    }
-                }
+                this.backValue = '0';
+                this.allSelected = true;
+                return;
             }
 
-            if ( ( this.backValue ) === "0" ) {
-                this.backValue      =   '';
-            }
+            const result = applyDecimalKey( String( this.backValue ?? '0' ), key, this.allSelected );
+            this.backValue = result.value;
+            this.allSelected = result.allSelected;
         }
     }
 }

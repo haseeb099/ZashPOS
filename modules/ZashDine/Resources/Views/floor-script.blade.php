@@ -25,6 +25,12 @@
         ready: @json( __m( 'Ready', 'ZashDine' ) ),
         rejected: @json( __m( 'Rejected', 'ZashDine' ) ),
         pending: @json( __m( 'Pending', 'ZashDine' ) ),
+        served: @json( __m( 'Served', 'ZashDine' ) ),
+        startOrder: @json( __m( 'Start order', 'ZashDine' ) ),
+        payOrder: @json( __m( 'Pay', 'ZashDine' ) ),
+        markServed: @json( __m( 'Served', 'ZashDine' ) ),
+        servedSaved: @json( __m( 'Meal marked as served.', 'ZashDine' ) ),
+        unableServe: @json( __m( 'Unable to mark this meal as served.', 'ZashDine' ) ),
         noteSaved: @json( __m( 'Note saved.', 'ZashDine' ) ),
         mealCancelled: @json( __m( 'Meal cancelled.', 'ZashDine' ) ),
         confirmCancel: @json( __m( 'Cancel this meal? It will be removed from the unpaid bill.', 'ZashDine' ) ),
@@ -41,6 +47,7 @@
         polling: @json( __m( 'Polling', 'ZashDine' ) ),
     };
 
+    const posBase = @json( ns()->route( 'ns.dashboard.pos' ) );
     const BOARD_CHANNEL = 'zash-dine.floor';
     const BOARD_EVENT = '.zash-dine.board-updated';
     const READY_EVENT = '.zash-dine.meal-ready';
@@ -307,6 +314,38 @@
                     // Dismissed without cancelling.
                 } );
             },
+            posUrl( table ) {
+                const params = new URLSearchParams({
+                    table: String( table.id ),
+                    table_name: table.name || '',
+                });
+
+                return `${posBase}?${params.toString()}`;
+            },
+            payUrl( table ) {
+                if ( ! table.current_order_id && ! table.order?.id ) {
+                    return this.posUrl( table );
+                }
+
+                const orderId = table.order?.id || table.current_order_id;
+
+                return `${posBase}?order=${encodeURIComponent( orderId )}`;
+            },
+            markServed( item ) {
+                if ( item.status !== 'ready' ) {
+                    return;
+                }
+
+                nsHttpClient.post( `/api/zash-dine/order-items/${item.id}/kitchen-status`, { status: 'served' } ).subscribe({
+                    next: () => {
+                        nsSnackBar.success( labels.servedSaved );
+                        this.loadFloor( false );
+                    },
+                    error: ( error ) => {
+                        nsSnackBar.error( error?.message || labels.unableServe );
+                    },
+                });
+            },
             addNote( item ) {
                 if ( item.status === 'cancelled' || typeof Popup === 'undefined' || typeof window.ZashDineNotePopup === 'undefined' ) {
                     return;
@@ -375,6 +414,10 @@
                                     <p>@{{ labels.total }}: @{{ table.order.total }}</p>
                                 </div>
                                 <div class="mt-3 text-sm text-fontcolor-soft" v-else>@{{ labels.noOrder }}</div>
+                                <div class="mt-3">
+                                    <a v-if="table.status === 'available'" class="inline-flex rounded px-3 py-1 text-sm bg-primary text-white" :href="posUrl( table )">@{{ labels.startOrder }}</a>
+                                    <a v-else-if="table.order" class="inline-flex rounded px-3 py-1 text-sm bg-success-tertiary text-success-primary" :href="payUrl( table )">@{{ labels.payOrder }}</a>
+                                </div>
 
                                 <div class="mt-4 space-y-2" v-if="table.items && table.items.length">
                                     <p class="text-xs font-semibold text-fontcolor">@{{ labels.meals }}</p>
@@ -388,11 +431,13 @@
                                             <span v-if="item.status === 'cancelled'">(@{{ labels.cancelled }})</span>
                                             <span v-else-if="item.status === 'preparing'">(@{{ labels.preparing }})</span>
                                             <span v-else-if="item.status === 'ready'">(@{{ labels.ready }})</span>
+                                            <span v-else-if="item.status === 'served'">(@{{ labels.served }})</span>
                                             <span v-else-if="item.status === 'rejected'">(@{{ labels.rejected }})</span>
                                             <span v-else-if="item.status === 'pending'">(@{{ labels.pending }})</span>
                                         </p>
                                         <p v-if="item.note">@{{ item.note }}</p>
                                         <div class="mt-2 flex gap-2" v-if="item.status !== 'cancelled'">
+                                            <button type="button" class="underline" v-if="item.status === 'ready'" v-on:click="markServed( item )">@{{ labels.markServed }}</button>
                                             <button type="button" class="underline" v-on:click="addNote( item )">@{{ labels.addNote }}</button>
                                             <button type="button" class="underline text-error-primary" v-on:click="cancelMeal( item )">@{{ labels.cancelMeal }}</button>
                                         </div>

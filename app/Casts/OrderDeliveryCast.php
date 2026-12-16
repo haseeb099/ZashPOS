@@ -17,9 +17,13 @@ class OrderDeliveryCast implements CastsAttributes
      */
     public function get( $model, string $key, $value, array $attributes )
     {
-        /**
-         * @var OrdersService $orderService
-         */
+        $type = $attributes['type'] ?? ( is_object( $model ) ? ( $model->type ?? null ) : null );
+
+        if ( $type === 'dine-in' ) {
+            return __( 'N/A' );
+        }
+
+        /** @var OrdersService $orderService */
         $orderService = app()->make( OrdersService::class );
 
         return $orderService->getDeliveryStatus( $value );
