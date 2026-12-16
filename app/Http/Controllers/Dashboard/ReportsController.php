@@ -160,7 +160,10 @@ class ReportsController extends DashboardController
 
     public function getAnnualReport( Request $request )
     {
-        return $this->reportService->getYearReportFor( $request->input( 'year' ) );
+        $year = (int) $request->input( 'year' );
+        $this->reportService->rebuildYearFromOrders( $year );
+
+        return $this->reportService->getYearReportFor( $year );
     }
 
     public function annualReport( Request $request )

@@ -74,6 +74,11 @@ export default {
             .whenVisible([ '.is-popup' ])
             .whenPressed( 'enter', () => this.inputValue({ identifier: 'next' }))
     },
+    watch: {
+        value() {
+            this.allSelected = true;
+        },
+    },
     beforeDestroy() {
         nsHotPress.destroy( 'numpad-backspace' );
         nsHotPress.destroy( 'numpad-increase' );

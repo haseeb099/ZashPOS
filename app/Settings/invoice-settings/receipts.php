@@ -6,6 +6,9 @@ use App\Services\Helper;
 $tags = [
     __( 'Available tags : ' ) . '<br>' .
     __( '{store_name}: displays the store name.' ),
+    __( '{store_address}: displays the store address.' ),
+    __( '{store_city}: displays the store city.' ),
+    __( '{store_pobox}: displays the store PO box.' ),
     __( '{store_email}: displays the store email.' ),
     __( '{store_phone}: displays the store phone number.' ),
     __( '{cashier_name}: displays the cashier name.' ),

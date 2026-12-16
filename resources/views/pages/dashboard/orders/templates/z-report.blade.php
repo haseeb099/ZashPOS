@@ -21,8 +21,13 @@
                 <tbody>
                     <tr>
                         <td colspan="2" class="p-1">{{ __( 'Sales Person' ) }}</td>
-                        <td class="p-1 text-right">{{ $user->first_name . ' ' . $user->last_name }} ({{ $user->username }})</td>
+                        <td class="p-1 text-right">{{ trim( ( $user->first_name ?? '' ) . ' ' . ( $user->last_name ?? '' ) ) }} ({{ $user->username ?? __( 'N/A' ) }})</td>
                     </tr>
+                    @if ( ! empty( $emptySession ) )
+                    <tr>
+                        <td colspan="3" class="p-2 text-center">{{ __( 'This register has not been opened yet, so there is no Z-report session to print.' ) }}</td>
+                    </tr>
+                    @endif
                 </tbody>
             </table>
             <br>
@@ -125,7 +130,7 @@
                         <td colspan="2" class="p-2">
                             {{ __( 'Total' ) }}
                         </td>
-                        <td class="p-2 text-right">{{ collect( $categories )->sum( 'total_price' ) }}</td>
+                        <td class="p-2 text-right">{{ ns()->currency->define( collect( $products )->sum( 'total_price' ) )->rounded() }}</td>
                     </tr>
                 </tbody>
             </table>

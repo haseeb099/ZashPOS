@@ -3,6 +3,7 @@
         <div class="flex items-center justify-center flex-col flex-auto p-4">
             <h2 class="text-xl md:text-2xl font-body text-center" v-if="title">{{ title }}</h2>
             <p class="py-4 text-sm md:text-base text-center">{{ message }}</p>
+            <a v-if="link" class="underline text-info-secondary pb-2" :href="link">{{ linkLabel }}</a>
         </div>
         <div class="action-buttons flex border-t justify-end items-center p-2">
             <ns-button @click="emitAction( true )" type="info">{{ __( 'Ok' ) }}</ns-button>
@@ -15,7 +16,9 @@ export default {
     data() {
         return {
             title: '',
-            message: ''
+            message: '',
+            link: '',
+            linkLabel: ''
         }
     },
     props: [ 'popup' ],
@@ -27,6 +30,8 @@ export default {
     mounted() {
         this.title          =   this.popup.params.title;
         this.message        =   this.popup.params.message;
+        this.link           =   this.popup.params.link || '';
+        this.linkLabel      =   this.popup.params.linkLabel || '';
     },
     methods: {
         __,
