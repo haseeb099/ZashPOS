@@ -93,6 +93,7 @@
       <file>./tests/Feature/HealthEndpointTest.php</file>
       <file>./tests/Feature/HttpExceptionStatusTest.php</file>
       <file>./tests/Feature/InstallReadinessTest.php</file>
+      <file>./tests/Feature/PasswordPolicyTest.php</file>
       <file>./tests/Feature/MarketplaceModuleInstallationTest.php</file>
       <file>./tests/Feature/Mcp/CategoriesMcpTest.php</file>
       <file>./tests/Feature/Mcp/CustomersMcpTest.php</file>

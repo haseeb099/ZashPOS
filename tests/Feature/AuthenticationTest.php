@@ -172,7 +172,7 @@ class AuthenticationTest extends TestCase
 
     public function test_submit_registration_form()
     {
-        $password = $this->faker->password( 8 );
+        $password = 'Aa1!' . Str::random( 12 );
         $registration_validated = ns()->option->get( 'ns_registration_validated', 'yes' );
 
         /**
@@ -361,8 +361,7 @@ class AuthenticationTest extends TestCase
         $user->activation_expiration = ns()->date->addDay();
         $user->save();
 
-        // we'll keeping that way as it's a weak password for testing purpose.
-        $password = '123456';
+        $password = 'Aa1!' . Str::random( 12 );
 
         $response = $this
             ->withSession( [] )

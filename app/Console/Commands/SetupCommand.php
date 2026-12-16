@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Classes\PasswordPolicy;
 use App\Services\Helper;
 use App\Services\SetupService;
 use Illuminate\Console\Command;
@@ -65,6 +66,12 @@ class SetupCommand extends Command
             $this->admin_email = $this->option( 'admin_email' );
             $this->admin_username = $this->option( 'admin_username' );
             $this->admin_password = $this->option( 'admin_password' );
+
+            if ( $error = PasswordPolicy::firstError( $this->admin_password ) ) {
+                $this->error( $error . ' ' . PasswordPolicy::description() );
+
+                return 1;
+            }
             $this->language = $this->option( 'language' );
             $this->requireConfirmation = false;
         }
@@ -142,8 +149,8 @@ class SetupCommand extends Command
                 exit;
             }
 
-            if ( strlen( $this->admin_password ) < 6 ) {
-                $this->error( __( 'Please provide at least 6 characters for the administrator password.' ) );
+            if ( $error = PasswordPolicy::firstError( $this->admin_password ) ) {
+                $this->error( $error . ' ' . PasswordPolicy::description() );
                 $this->admin_password = null;
             }
         }

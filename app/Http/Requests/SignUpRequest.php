@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Classes\PasswordPolicy;
 use App\Exceptions\NotAllowedException;
 use App\Services\Options;
 use Illuminate\Foundation\Http\FormRequest;
@@ -36,7 +37,7 @@ class SignUpRequest extends FormRequest
         return [
             'username' => 'required|min:3',
             'email' => 'email',
-            'password' => 'required',
+            'password' => PasswordPolicy::rules(),
             'password_confirm' => 'same:password',
         ];
     }

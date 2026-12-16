@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property int     $unit_quantity_id
  * @property int     $order_id
  * @property float   $quantity
+ * @property float   $refunded_quantity
  * @property string  $discount_type
  * @property float   $discount
  * @property float   $discount_percentage
@@ -66,6 +67,7 @@ class OrderProduct extends NsModel
         'order_id' => 'integer',
         'tax_group_id' => 'integer',
         'quantity' => FloatConvertCasting::class,
+        'refunded_quantity' => FloatConvertCasting::class,
         'discount' => FloatConvertCasting::class,
         'discount_percentage' => FloatConvertCasting::class,
         'price_net' => FloatConvertCasting::class,
@@ -118,5 +120,14 @@ class OrderProduct extends NsModel
     public function scopeValidProducts( $query )
     {
         return $query->where( 'quantity', '>', 0 );
+    }
+
+    /**
+     * Quantity that can still be refunded. A refund no longer reduces the
+     * sold quantity; it is counted in refunded_quantity instead.
+     */
+    public function getRefundableQuantity(): float
+    {
+        return max( 0, (float) $this->quantity - (float) ( $this->refunded_quantity ?? 0 ) );
     }
 }

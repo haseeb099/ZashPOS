@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Classes\PasswordPolicy;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Console\Command;
@@ -182,8 +183,8 @@ class CreateUserCommand extends Command
                 return false;
             }
 
-            if ( strlen( $this->password ) < 5 ) {
-                $this->error( 'The provided password is too short.' );
+            if ( $error = PasswordPolicy::firstError( $this->password ) ) {
+                $this->error( $error . ' ' . PasswordPolicy::description() );
             } else {
                 break;
             }

@@ -103,3 +103,29 @@ test('a partial refund payout matches the order total reduction', () => {
     assert.equal(payout, 1.57);
     assert.equal(roundMoney(7.07 - payout), 5.5);
 });
+
+test('separate refunds of every line add up to the sold total', () => {
+    const order = {
+        subtotal: 6.74,
+        discount: 0.34,
+        coupons: 0.67,
+        taxType: 'exclusive',
+        tendered: 20,
+        orderTotal: 6.40,
+    };
+    const cola = { unit_price: 1.5, quantity: 1, tax_value: 0.3, original_quantity: 2 };
+    const soap = { unit_price: 3.74, quantity: 1, tax_value: 0.37, original_quantity: 1 };
+
+    const first = refundPayout({ ...order, lines: [cola] });
+    const second = refundPayout({ ...order, lines: [cola], alreadyRefunded: first });
+
+    assert.equal(first, 1.42);
+    assert.equal(second, 1.42);
+
+    const shareOnly = refundPayout({ ...order, lines: [soap], alreadyRefunded: first + second });
+    const last = refundPayout({ ...order, lines: [soap], alreadyRefunded: first + second, returnsEverything: true });
+
+    assert.equal(shareOnly, 3.55);
+    assert.equal(last, 3.56);
+    assert.equal(roundMoney(first + second + last, 2), 6.40);
+});

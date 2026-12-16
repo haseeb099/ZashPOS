@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Classes\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 
 class PostNewPasswordRequest extends FormRequest
@@ -24,7 +25,7 @@ class PostNewPasswordRequest extends FormRequest
     public function rules()
     {
         return [
-            'password' => 'required|min:6',
+            'password' => PasswordPolicy::rules(),
             'password_confirm' => 'required|same:password',
         ];
     }

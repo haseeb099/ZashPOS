@@ -713,7 +713,25 @@ class ReportService
 
         $orders = $request->get();
         $summary = $this->getSalesSummary( $orders );
-        $products = $orders->map( fn( $order ) => $order->products )->flatten();
+        /**
+         * A refund keeps the sold line, so scale each line down by the share
+         * that was returned. The report keeps showing net sold quantities.
+         */
+        $products = $orders->map( fn( $order ) => $order->products )->flatten()->map( function ( $product ) {
+            $quantity = (float) $product->quantity;
+            $refunded = (float) ( $product->refunded_quantity ?? 0 );
+
+            if ( $refunded > 0 && $quantity > 0 ) {
+                $factor = max( 0, $quantity - $refunded ) / $quantity;
+                $product = clone $product;
+
+                foreach ( [ 'quantity', 'discount', 'wholesale_tax_value', 'sale_tax_value', 'tax_value', 'total_price_net', 'total_price', 'total_price_gross', 'total_purchase_price' ] as $key ) {
+                    $product->$key = (float) $product->$key * $factor;
+                }
+            }
+
+            return $product;
+        } );
         $productsIds = $products->map( fn( $product ) => $product->product_id )->unique();
 
         return [

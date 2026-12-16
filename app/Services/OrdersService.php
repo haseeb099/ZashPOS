@@ -2184,12 +2184,12 @@ class OrdersService
                 ) );
             }
 
-            if ( $refundQuantity > $orderProduct->quantity ) {
+            if ( $refundQuantity > $orderProduct->getRefundableQuantity() ) {
                 throw new NotAllowedException( sprintf(
                     __( 'The refund quantity (%s) for "%s" exceeds the remaining refundable quantity (%s).' ),
                     $refundQuantity,
                     $orderProduct->name,
-                    $orderProduct->quantity
+                    $orderProduct->getRefundableQuantity()
                 ) );
             }
 
@@ -2219,7 +2219,7 @@ class OrdersService
         $orderRefund->author_id = Auth::id();
         $orderRefund->order_id = $order->id;
         $orderRefund->payment_method = $fields[ 'payment' ][ 'identifier' ];
-        $orderRefund->shipping = ( isset( $fields[ 'refund_shipping' ] ) && $fields[ 'refund_shipping' ] ? $order->shipping : 0 );
+        $orderRefund->shipping = $allocation[ 'shipping' ];
         $orderRefund->total = 0;
         $orderRefund->save();
 
@@ -2232,13 +2232,9 @@ class OrdersService
         }
 
         /**
-         * if the shipping is refunded
-         * We'll do that here. The payout already includes it.
+         * A refunded shipping fee is recorded on the refund (and included in
+         * the payout). The order keeps its shipping so its total is unchanged.
          */
-        if ( isset( $fields[ 'refund_shipping' ] ) && $fields[ 'refund_shipping' ] === true ) {
-            $order->shipping = 0;
-        }
-
         $taxValue = collect( $results )->map( function ( $result ) {
             $refundProduct = $result[ 'data' ][ 'productRefund' ];
 
@@ -2287,8 +2283,8 @@ class OrdersService
      * Net refund is the returned merchandise minus its share of discounts and coupons,
      * plus exclusive tax and refunded shipping, and never more than the amount still collected.
      *
-     * @param  array<string, mixed>                                                                           $fields
-     * @return array{payout: float, allocated_coupon: float, allocated_discount: float, allocated_tax: float}
+     * @param  array<string, mixed>                                                                                            $fields
+     * @return array{payout: float, allocated_coupon: float, allocated_discount: float, allocated_tax: float, shipping: float}
      */
     private function allocateRefundPayout( Order $order, array $fields ): array
     {
@@ -2302,7 +2298,9 @@ class OrdersService
         $share = $originalSubtotal > 0 ? min( 1, $lineGross / $originalSubtotal ) : 0;
         $allocatedCoupon = $this->currencyService->define( (float) $order->total_coupons )->multiplyBy( $share )->rounded();
         $allocatedDiscount = $this->currencyService->define( (float) $order->discount )->multiplyBy( $share )->rounded();
-        $shippingRefund = ! empty( $fields[ 'refund_shipping' ] ) ? (float) $order->shipping : 0;
+        $shippingAlreadyRefunded = (float) $order->refunds()->sum( 'shipping' );
+        $shippingLeft = max( 0, (float) $order->shipping - $shippingAlreadyRefunded );
+        $shippingRefund = ! empty( $fields[ 'refund_shipping' ] ) ? $shippingLeft : 0;
 
         $allocatedTax = 0.0;
 
@@ -2330,27 +2328,41 @@ class OrdersService
         $alreadyRefunded = (float) $order->refunds()->sum( 'total' );
         $collected = min( (float) $order->tendered, max( 0, (float) $order->total ) );
         $refundable = max( 0, $this->currencyService->define( $collected )->subtractBy( $alreadyRefunded )->rounded() );
+
+        /**
+         * Each refund rounds its own share, so separate refunds of every line
+         * can drift a cent or two from the sold total. When this refund returns
+         * everything still on the order at the sold price, it pays what is left
+         * (less any shipping kept), so the refunds add up to the order total.
+         */
+        $requested = collect( $fields[ 'products' ] )->groupBy( 'id' );
+        $returnsEverything = $order->products()->get()->every( function ( OrderProduct $line ) use ( $requested ) {
+            $lines = $requested->get( $line->id, collect() );
+            $quantity = (float) $lines->sum( fn( $product ) => (float) $product[ 'quantity' ] );
+            $fullPrice = $lines->every( fn( $product ) => (float) $product[ 'unit_price' ] >= (float) $line->unit_price );
+
+            return $fullPrice && $line->getRefundableQuantity() - $quantity <= 0;
+        } );
+
+        if ( $returnsEverything && (float) $order->tendered >= (float) $order->total ) {
+            $shippingKept = $shippingLeft - $shippingRefund;
+            $net = max( 0, $this->currencyService->define( $refundable )->subtractBy( $shippingKept )->rounded() );
+        }
+
         $payout = min( $net, $refundable );
 
-        if ( $share > 0 ) {
-            $order->total_coupons = max( 0, $this->currencyService->define( (float) $order->total_coupons )->subtractBy( $allocatedCoupon )->rounded() );
-            $order->discount = max( 0, $this->currencyService->define( (float) $order->discount )->subtractBy( $allocatedDiscount )->rounded() );
-
-            /**
-             * Keep the remaining discount as a fixed amount. Recomputing a
-             * percentage on the reduced subtotal drifts a cent away from the payout.
-             */
-            if ( $order->discount_type === 'percentage' ) {
-                $order->discount_type = 'flat';
-                $order->discount_percentage = 0;
-            }
-        }
+        /**
+         * The order keeps its sold subtotal, discount, coupons and total.
+         * The refund is recorded on its own (OrderRefund), so nothing on the
+         * order is reduced here.
+         */
 
         return [
             'payout' => $payout,
             'allocated_coupon' => $allocatedCoupon,
             'allocated_discount' => $allocatedDiscount,
             'allocated_tax' => $allocatedTax,
+            'shipping' => $shippingRefund,
         ];
     }
 
@@ -2376,16 +2388,17 @@ class OrdersService
         }
 
         /**
-         * proceeding a refund should reduce the quantity
-         * available on the order for a specific product.
+         * The sold line keeps its quantity, price and tax so the original
+         * sale stays intact. The returned quantity is counted separately.
          */
         $originalQuantity = (float) $orderProduct->quantity;
         $originalTax = (float) $orderProduct->tax_value;
 
-        $orderProduct->status = 'returned';
-        $orderProduct->quantity -= floatval( $details[ 'quantity' ] );
+        $orderProduct->refunded_quantity = (float) ( $orderProduct->refunded_quantity ?? 0 ) + floatval( $details[ 'quantity' ] );
 
-        $this->computeOrderProduct( $orderProduct, $details );
+        if ( $orderProduct->getRefundableQuantity() <= 0 ) {
+            $orderProduct->status = 'returned';
+        }
 
         $orderProduct->save();
 
@@ -2709,7 +2722,15 @@ class OrdersService
         $totalRefunds = (float) $refunds->sum( 'total' );
         $hasRefunds = $refunds->count() > 0;
 
-        if ( $hasRefunds ) {
+        /**
+         * Refunds no longer reduce the order total. Orders refunded before
+         * refunded_quantity existed still carry a reduced total, so their
+         * refunds are added back when computing change.
+         */
+        $refundedQuantity = (float) $order->products()->sum( 'refunded_quantity' );
+        $legacyRefunds = $hasRefunds && $refundedQuantity <= 0;
+
+        if ( $legacyRefunds ) {
             $order->change = Currency::fresh( $order->tendered )
                 ->subtractBy( (float) $order->total + $totalRefunds )
                 ->rounded();
@@ -2718,12 +2739,18 @@ class OrdersService
         }
 
         /**
-         * A refunded order keeps a remaining total of zero and the refunded status.
-         * A partial return stays partially refunded even when some balance is still due.
+         * Every sold unit returned (or a legacy order reduced to zero) is
+         * refunded. Any other return is partially refunded, and the order keeps
+         * its sold total either way.
          */
-        if ( (float) $order->total == 0 && $hasRefunds ) {
+        $everythingReturned = $hasRefunds && (
+            (float) $order->total == 0 ||
+            $order->products()->get()->every( fn( OrderProduct $product ) => $product->getRefundableQuantity() <= 0 )
+        );
+
+        if ( $everythingReturned ) {
             $order->payment_status = Order::PAYMENT_REFUNDED;
-        } elseif ( $order->total > 0 && $hasRefunds ) {
+        } elseif ( $hasRefunds ) {
             $order->payment_status = Order::PAYMENT_PARTIALLY_REFUNDED;
         } elseif ( $order->tendered >= $order->total && $order->payments->count() > 0 && ! $hasRefunds ) {
             $order->payment_status = Order::PAYMENT_PAID;
@@ -3222,10 +3249,11 @@ class OrdersService
         $groupColumns = [ 'product_id', 'unit_id', 'name', 'unit_name' ];
         $selectedColumns = [
             ...$groupColumns,
-            DB::raw( 'SUM(quantity) as quantity' ),
-            DB::raw( 'SUM(tax_value) as tax_value' ),
-            DB::raw( 'SUM(total_purchase_price) as total_purchase_price' ),
-            DB::raw( 'SUM(total_price) as total_price' ),
+            // Net of returns: a refund keeps the sold line and counts refunded_quantity.
+            DB::raw( 'SUM(quantity - refunded_quantity) as quantity' ),
+            DB::raw( 'SUM(CASE WHEN quantity > 0 THEN tax_value * (quantity - refunded_quantity) / quantity ELSE 0 END) as tax_value' ),
+            DB::raw( 'SUM(CASE WHEN quantity > 0 THEN total_purchase_price * (quantity - refunded_quantity) / quantity ELSE 0 END) as total_purchase_price' ),
+            DB::raw( 'SUM(CASE WHEN quantity > 0 THEN total_price * (quantity - refunded_quantity) / quantity ELSE 0 END) as total_price' ),
         ];
         $rangeStarts = Carbon::parse( $startDate )->toDateTimeString();
         $rangeEnds = Carbon::parse( $endDate )->toDateTimeString();

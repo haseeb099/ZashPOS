@@ -102,8 +102,13 @@ export default {
         total() {
             return this.refundableAmount();
         },
+        shippingLeft() {
+            const refunded = ( this.order.refunds || [] ).reduce( ( sum, refund ) => sum + Number( refund.shipping || 0 ), 0 );
+
+            return Math.max( 0, Number( this.order.shipping || 0 ) - refunded );
+        },
         shippingFees() {
-            return ( this.refundShipping ? this.order.shipping : 0 );
+            return ( this.refundShipping ? this.shippingLeft : 0 );
         }
     },
     watch: {
@@ -130,7 +135,7 @@ export default {
                     type: 'select',
                     options: this.order.products.map( product => {
                         return {
-                            label: `${product.name} - ${product.unit.name} (x${product.quantity})`,
+                            label: `${product.name} - ${product.unit.name} (x${Math.max( 0, parseFloat( product.quantity ) - parseFloat( product.refunded_quantity || 0 ) )})`,
                             value: product.id
                         }
                     }),
@@ -175,6 +180,8 @@ export default {
                 orderTotal: this.order.total,
                 alreadyRefunded: refunds.reduce( ( sum, refund ) => sum + Number( refund.total || 0 ), 0 ),
                 precision: this.currencyPrecision(),
+                returnsEverything: this.returnsEverything(),
+                shippingKept: this.shippingLeft - this.shippingFees,
             };
         },
 
@@ -182,9 +189,19 @@ export default {
             return refundPayout( this.refundPayload() );
         },
 
+        returnsEverything() {
+            return this.order.products.length > 0 && this.order.products.every( product => {
+                const lines = this.refundables.filter( refundable => refundable.id === product.id );
+                const fullPrice = lines.every( line => parseFloat( line.unit_price ) >= parseFloat( product.unit_price ) );
+
+                return fullPrice && this.getProductRefundableQuantity( product.id ) - this.getProductUsedQuantity( product.id ) <= 0;
+            });
+        },
+
         lineRefundable( product ) {
             return refundPayout({
                 ...this.refundPayload(),
+                returnsEverything: false,
                 lines: [{
                     unit_price: product.unit_price,
                     quantity: product.quantity,
@@ -280,12 +297,12 @@ export default {
                     .map( product => parseInt( product.quantity ) )
                     .reduce( ( before, after ) => before + after );
 
-                if ( totalUsedQuantity === currentProduct[0].quantity ) {
+                if ( totalUsedQuantity >= this.getProductRefundableQuantity( currentProduct[0].id ) ) {
                     return nsSnackBar.error( __( 'Not enough quantity to proceed.' ) );
                 }
             }
 
-            if ( currentProduct[0].quantity === 0 ) {
+            if ( this.getProductRefundableQuantity( currentProduct[0].id ) <= 0 ) {
                 return nsSnackBar.error( __( 'Not enough quantity to proceed.' ) );
             }
 
@@ -305,7 +322,8 @@ export default {
                  * remaining available quantity
                  */
                 product.original_quantity = this.getProductOriginalQuantity( product.id );
-                product.quantity    =   product.original_quantity - this.getProductUsedQuantity( product.id );
+                // Start at one unit; the cashier raises it on purpose.
+                product.quantity    =   Math.min( 1, this.getProductRefundableQuantity( product.id ) - this.getProductUsedQuantity( product.id ) );
                 this.refundables.push( product );
                 this.syncRefundScreen();
             }, _ => _ )
@@ -321,6 +339,17 @@ export default {
             }
 
             return 0;
+        },
+
+        /**
+         * Sold quantity minus what earlier refunds returned. The sold line
+         * keeps its quantity; refunded_quantity counts the returns.
+         */
+        getProductRefundableQuantity( product_id ) {
+            return this.order.products
+                .filter( product => product.id === product_id )
+                .map( product => Math.max( 0, parseFloat( product.quantity ) - parseFloat( product.refunded_quantity || 0 ) ) )
+                .reduce( ( before, after ) => before + after, 0 );
         },
 
         getProductUsedQuantity( product_id ) {
@@ -379,7 +408,7 @@ export default {
         changeQuantity( product ) {
             const promise   =   new Promise( ( resolve, reject ) => {
                 const availableQuantity     =   
-                    this.getProductOriginalQuantity( product.id ) - this.getProductUsedQuantity( product.id ) + parseFloat( product.quantity );
+                    this.getProductRefundableQuantity( product.id ) - this.getProductUsedQuantity( product.id ) + parseFloat( product.quantity );
                 Popup.show( nsOrdersProductQuantityVue, { resolve, reject, product, availableQuantity });
             });
 

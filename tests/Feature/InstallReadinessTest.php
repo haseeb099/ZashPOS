@@ -213,7 +213,7 @@ class InstallReadinessTest extends TestCase
             $response = app( UsersService::class )->setUser( [
                 'username' => $username,
                 'email' => $username . '@example.test',
-                'password' => 'secret-password',
+                'password' => 'Secret-Password-42!',
             ] );
 
             $this->assertSame( 'success', $response['status'] );
@@ -235,6 +235,7 @@ class InstallReadinessTest extends TestCase
     {
         ns()->option->set( 'ns_store_address', '' );
         ns()->option->set( 'ns_store_phone', '' );
+        config( [ 'nexopos.demo_password' => 'Demo-Cashier-2026!' ] );
 
         $this->seed( FirstCustomerDemoSeeder::class );
         $this->seed( FirstCustomerDemoSeeder::class );
@@ -247,7 +248,7 @@ class InstallReadinessTest extends TestCase
         $this->assertNotNull( $cashier );
         $this->assertTrue( (bool) $cashier->active );
         $this->assertNull( $cashier->activation_token );
-        $this->assertTrue( Hash::check( 'Password123!', $cashier->password ) );
+        $this->assertTrue( Hash::check( 'Demo-Cashier-2026!', $cashier->password ) );
         $this->assertTrue( $cashier->roles()->where( 'namespace', Role::STORECASHIER )->exists() );
 
         $jane = Customer::withoutGlobalScopes()->where( 'email', 'jane@zashpos.test' )->first();

@@ -8,6 +8,7 @@ use App\Casts\NotDefinedCast;
 use App\Casts\YesNoBoolCast;
 use App\Classes\CrudTable;
 use App\Classes\JsonResponse;
+use App\Classes\PasswordPolicy;
 use App\Events\UserAfterActivationSuccessfulEvent;
 use App\Exceptions\NotAllowedException;
 use App\Models\CustomerBillingAddress;
@@ -233,8 +234,8 @@ class UserCrud extends CrudService
                             'type' => 'password',
                             'name' => 'password',
                             'label' => __( 'Password' ),
-                            'validation' => 'sometimes|min:6',
-                            'description' => __( 'Make a unique and secure password.' ),
+                            'validation' => 'sometimes|min:10',
+                            'description' => PasswordPolicy::description(),
                         ], [
                             'type' => 'password',
                             'name' => 'password_confirm',
@@ -451,6 +452,10 @@ class UserCrud extends CrudService
     {
         unset( $inputs[ 'password_confirm' ] );
 
+        if ( ! empty( $inputs[ 'password' ] ) ) {
+            PasswordPolicy::validate( $inputs[ 'password' ] );
+        }
+
         /**
          * if the password is not changed, no
          * need to hash it
@@ -484,6 +489,10 @@ class UserCrud extends CrudService
     public function filterPutInputs( $inputs, User $entry )
     {
         unset( $inputs[ 'password_confirm' ] );
+
+        if ( ! empty( $inputs[ 'password' ] ) ) {
+            PasswordPolicy::validate( $inputs[ 'password' ] );
+        }
 
         /**
          * if the password is not changed, no

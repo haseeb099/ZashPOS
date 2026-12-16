@@ -165,6 +165,13 @@ class AccountingExpenseTest extends TestCase
          */
         Transaction::truncate();
 
+        /**
+         * SQLite reuses ids after a truncate. Histories left by an earlier
+         * transaction with the same id and created today would make today's
+         * recurring run look "already processed".
+         */
+        TransactionHistory::truncate();
+
         $occurrence = $config[ 'occurrence' ] ?? Transaction::OCCURRENCE_START_OF_MONTH;
 
         $range = match ( $occurrence ) {

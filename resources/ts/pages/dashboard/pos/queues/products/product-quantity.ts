@@ -19,7 +19,14 @@ export class ProductQuantityPromise {
              * that will only bypass quantity selection when we're 
              * processing the addQueue. Otherwhise it will open the POPUP.
              */
-            const promptForQuantity = ! product.skipQuantityPrompt && ( options.ns_pos_show_quantity !== false || ! POS.processingAddQueue );
+            /**
+             * Ask for a quantity only when "Show Quantity" is on, or when a
+             * product sold in decimal quantities (weighed items) needs one.
+             * Otherwise a tile click or scan adds one unit.
+             */
+            const original = typeof product.$original === 'function' ? product.$original() : {};
+            const needsQuantity = !! original?.scale_plu && ! POS.processingAddQueue;
+            const promptForQuantity = ! product.skipQuantityPrompt && ( options.ns_pos_show_quantity === true || needsQuantity );
 
             if ( promptForQuantity ) {
                 Popup.show( nsPosQuantityPopup, { resolve, reject, product, data });

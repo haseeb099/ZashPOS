@@ -24,7 +24,7 @@ class NewPasswordFields extends FieldsService
             [
                 'label' => __( 'New Password' ),
                 'description' => __( 'define your new password.' ),
-                'validation' => 'required|min:6',
+                'validation' => 'required|min:10',
                 'name' => 'password',
                 'type' => 'password',
             ],  [

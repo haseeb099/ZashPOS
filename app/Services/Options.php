@@ -37,7 +37,7 @@ class Options
             'ns_store_name' => 'ZashPOS',
             'ns_pos_allow_decimal_quantities' => 'yes',
             'ns_pos_quick_product' => 'yes',
-            'ns_pos_show_quantity' => 'yes',
+            'ns_pos_show_quantity' => 'no',
             'ns_currency_symbol' => '$',
             'ns_currency_iso' => 'USD',
             'ns_currency_position' => 'before',
