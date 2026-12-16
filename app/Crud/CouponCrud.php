@@ -226,7 +226,7 @@ class CouponCrud extends CrudService
                         FormInput::datetime(
                             label: __( 'Valid Until' ),
                             name: 'valid_until',
-                            description: __( 'Determine Until When the coupon is valid.' ),
+                            description: __( 'Leave empty for no end date. The coupon cannot be used after this moment.' ),
                             value: $entry->valid_until ?? '',
                         ),
                         FormInput::number(
@@ -246,13 +246,13 @@ class CouponCrud extends CrudService
                         FormInput::datetime(
                             label: __( 'Valid Hours Start' ),
                             name: 'valid_hours_start',
-                            description: __( 'Define form which hour during the day the coupons is valid.' ),
+                            description: __( 'Leave empty for no daily start. Together with Valid Hours End, limits the time of day the coupon can be used.' ),
                             value: $entry->valid_hours_start ?? '',
                         ),
                         FormInput::datetime(
                             label: __( 'Valid Hours End' ),
                             name: 'valid_hours_end',
-                            description: __( 'Define to which hour during the day the coupons end stop valid.' ),
+                            description: __( 'Leave empty for no daily end. Together with Valid Hours Start, limits the time of day the coupon can be used.' ),
                             value: $entry->valid_hours_end ?? '',
                         ),
                         FormInput::number(
@@ -341,15 +341,7 @@ class CouponCrud extends CrudService
             return true;
         } )->toArray();
 
-        if ( ! empty( $inputs[ 'valid_hours_end' ] ) ) {
-            $inputs[ 'valid_hours_end' ] = Carbon::parse( $inputs[ 'valid_hours_end' ] )->toDateTimeString();
-        }
-
-        if ( ! empty( $inputs[ 'valid_hours_start' ] ) ) {
-            $inputs[ 'valid_hours_start' ] = Carbon::parse( $inputs[ 'valid_hours_start' ] )->toDateTimeString();
-        }
-
-        return $inputs;
+        return $this->normalizeCouponSchedule( $inputs );
     }
 
     /**
@@ -383,12 +375,25 @@ class CouponCrud extends CrudService
             return true;
         } )->toArray();
 
-        if ( ! empty( $inputs[ 'valid_hours_end' ] ) ) {
-            $inputs[ 'valid_hours_end' ] = Carbon::parse( $inputs[ 'valid_hours_end' ] )->toDateTimeString();
-        }
+        return $this->normalizeCouponSchedule( $inputs );
+    }
 
-        if ( ! empty( $inputs[ 'valid_hours_start' ] ) ) {
-            $inputs[ 'valid_hours_start' ] = Carbon::parse( $inputs[ 'valid_hours_start' ] )->toDateTimeString();
+    /**
+     * Empty schedule fields mean no restriction and are stored as null.
+     *
+     * @param  array<string, mixed> $inputs
+     * @return array<string, mixed>
+     */
+    private function normalizeCouponSchedule( array $inputs ): array
+    {
+        foreach ( [ 'valid_until', 'valid_hours_start', 'valid_hours_end' ] as $key ) {
+            if ( ! array_key_exists( $key, $inputs ) || $inputs[ $key ] === null || $inputs[ $key ] === '' ) {
+                $inputs[ $key ] = null;
+
+                continue;
+            }
+
+            $inputs[ $key ] = Carbon::parse( $inputs[ $key ] )->toDateTimeString();
         }
 
         return $inputs;

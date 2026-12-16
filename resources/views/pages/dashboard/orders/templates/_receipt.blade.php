@@ -15,16 +15,42 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
             <img src="{{ ns()->option->get( 'ns_invoice_receipt_logo' ) }}" alt="{{ ns()->option->get( 'ns_store_name' ) }}">
             @endif
         </div>
+        @php
+            $storeAddress = trim( (string) ( ns()->option->get( 'ns_store_address' ) ?: '' ) );
+            $storeCity = trim( (string) ( ns()->option->get( 'ns_store_city' ) ?: '' ) );
+            $storePhone = trim( (string) ( ns()->option->get( 'ns_store_phone' ) ?: '' ) );
+        @endphp
+        <div class="px-2 pt-2 text-center text-sm text-black">
+            @if ( $storeAddress !== '' )
+            <div>{{ $storeAddress }}</div>
+            @endif
+            @if ( $storeCity !== '' )
+            <div>{{ $storeCity }}</div>
+            @endif
+            @if ( $storePhone !== '' )
+            <div>{{ $storePhone }}</div>
+            @endif
+            <div>{{ __( 'Order' ) }}: {{ $order->code }}</div>
+            <div>{{ __( 'Date' ) }}: {{ ns()->date->getFormatted( $order->created_at ) }}</div>
+            <div>{{ __( 'Customer' ) }}: {{ trim( ( $order->customer->first_name ?? '' ) . ' ' . ( $order->customer->last_name ?? '' ) ) }}</div>
+            <div>{{ __( 'Cashier' ) }}: {{ $order->user->username ?? __( 'N/A' ) }}</div>
+        </div>
+        @php
+            $receiptColumnA = trim( (string) $ordersService->orderTemplateMapping( 'ns_invoice_receipt_column_a', $order ) );
+            $receiptColumnB = trim( (string) $ordersService->orderTemplateMapping( 'ns_invoice_receipt_column_b', $order ) );
+        @endphp
+        @if ( $receiptColumnA !== '' || $receiptColumnB !== '' )
         <div class="p-2 border-b border-gray-700">
             <div class="flex flex-wrap -mx-2 text-sm">
                 <div class="px-2 w-1/2">
-                    {!! nl2br( $ordersService->orderTemplateMapping( 'ns_invoice_receipt_column_a', $order ) ) !!}
+                    {!! nl2br( $receiptColumnA ) !!}
                 </div>
                 <div class="px-2 w-1/2">
-                    {!! nl2br( $ordersService->orderTemplateMapping( 'ns_invoice_receipt_column_b', $order ) ) !!}
+                    {!! nl2br( $receiptColumnB ) !!}
                 </div>
             </div>
         </div>
+        @endif
         <div class="table w-full">
             <table class="w-full">
                 <thead>
@@ -35,6 +61,7 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
                 </thead>
                 <tbody class="text-sm">
                     @foreach( Hook::filter( 'ns-receipt-products', $order->combinedProducts ) as $product )
+                    @continue( (float) ( $product->quantity ?? 0 ) <= 0 )
                     <tr>
                         <td colspan="2" class="p-2 border-b border-gray-700">
                             <?php $productName  =   View::make( 'pages.dashboard.orders.templates._product-name', compact( 'product' ) );?>
@@ -45,16 +72,21 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
                     @endforeach
                 </tbody>
                 <tbody>
-                    @if( $pos_vat === 'products_vat' )
+                    @php
+                        $showsProductTax = ( $pos_vat === 'products_vat' || (float) $order->products_tax_value > 0 || (float) $order->tax_value > 0 )
+                            && ! in_array( $pos_vat, [ 'flat_vat', 'variable_vat' ], true );
+                        $productTaxAmount = (float) $order->tax_value > 0 ? $order->tax_value : $order->products_tax_value;
+                    @endphp
+                    @if( $showsProductTax && (float) $productTaxAmount > 0 )
                         @if( $prefered_price === 'net_prices' )
                         <tr>
                             <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Product Taxes' ) }}</td>
-                            <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $order->products_tax_value ) }}</td>
+                            <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $productTaxAmount ) }}</td>
                         </tr>
                         @else
                         <tr>
                             <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Product Taxes (Included)' ) }}</td>
-                            <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $order->products_tax_value ) }}</td>
+                            <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $productTaxAmount ) }}</td>
                         </tr>
                         @endif
                     @endif
@@ -100,8 +132,8 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
                             <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $order->products_tax_value ) }}</td>
                         </tr>
                         @endif
-                    @else                     
-                        @if ( $order->tax_value > 0 )
+                    @else
+                        @if ( $order->tax_value > 0 && empty( $showsProductTax ) )
                         <tr>
                             <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">
                                 <span>{{ $order->tax_group?->name ?? __( 'Unassigned Tax Group' ) }} ({{ $order->tax_type === 'inclusive' ? __( 'Inclusive' ) : '' }})</span>
@@ -138,7 +170,7 @@ $pos_vat          =   $order->settings?->where( 'key', 'ns_pos_vat' )->first()?-
                         <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $order->tendered ) }}</td>
                     </tr>
                     @if ( in_array( $order->payment_status, [ 'refunded', 'partially_refunded' ]) )
-                        @foreach( $order->refund as $refund )
+                        @foreach( $order->refunds ?? [] as $refund )
                         <tr>
                             <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Refunded' ) }}</td>
                             <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( - $refund->total ) }}</td>

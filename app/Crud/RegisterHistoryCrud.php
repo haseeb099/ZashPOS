@@ -4,6 +4,7 @@ namespace App\Crud;
 
 use App\Classes\Output;
 use App\Exceptions\NotAllowedException;
+use App\Models\PaymentType;
 use App\Models\RegisterHistory;
 use App\Models\User;
 use App\Services\CashRegistersService;
@@ -443,7 +444,13 @@ class RegisterHistoryCrud extends CrudService
             type: 'POPUP'
         );
 
-        $entry->action = $this->registerService->getActionLabel( $entry->action );
+        $paymentTypeLabel = null;
+
+        if ( ! empty( $entry->payment_type_id ) ) {
+            $paymentTypeLabel = PaymentType::query()->where( 'id', $entry->payment_type_id )->value( 'label' );
+        }
+
+        $entry->action = $this->registerService->getActionLabel( $entry->action, $paymentTypeLabel );
         $entry->created_at = ns()->date->getFormatted( $entry->created_at );
         $entry->value = (string) ns()->currency->define( $entry->value );
         $entry->balance_before = (string) ns()->currency->define( $entry->balance_before );

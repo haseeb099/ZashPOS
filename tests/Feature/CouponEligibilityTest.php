@@ -8,6 +8,7 @@ use App\Models\CouponCategory;
 use App\Models\CouponProduct;
 use App\Models\Product;
 use App\Services\CustomerService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -147,6 +148,80 @@ class CouponEligibilityTest extends TestCase
         );
 
         $this->assertTrue( $coupon->is( $result ) );
+    }
+
+    public function test_daily_window_allows_the_current_hour_and_does_not_mutate_the_clock(): void
+    {
+        $before = ns()->date->format( 'Y-m-d H:i:s' );
+        $coupon = $this->createCoupon();
+        $coupon->valid_until = null;
+        $coupon->valid_hours_start = now()->setTime( 0, 0, 0 )->toDateTimeString();
+        $coupon->valid_hours_end = now()->setTime( 23, 59, 59 )->toDateTimeString();
+        $coupon->save();
+
+        $result = app( CustomerService::class )->checkCouponExistence(
+            [ 'coupon_id' => $coupon->id ],
+            [ 'products' => [
+                [ 'product' => $this->makeProduct( 1101, 2101 ) ],
+            ] ]
+        );
+
+        $this->assertTrue( $coupon->is( $result ) );
+        $this->assertSame( $before, ns()->date->format( 'Y-m-d H:i:s' ) );
+    }
+
+    public function test_daily_window_rejects_a_coupon_outside_its_hours(): void
+    {
+        Carbon::setTestNow( Carbon::parse( '2026-06-01 15:00:00' ) );
+
+        $coupon = $this->createCoupon();
+        $coupon->valid_until = null;
+        $coupon->valid_hours_start = '2020-01-01 18:00:00';
+        $coupon->valid_hours_end = '2020-01-01 20:00:00';
+        $coupon->save();
+
+        $this->expectException( NotAllowedException::class );
+        $this->expectExceptionMessage( 'at this moment' );
+
+        app( CustomerService::class )->checkCouponExistence(
+            [ 'coupon_id' => $coupon->id ],
+            [ 'products' => [
+                [ 'product' => $this->makeProduct( 1102, 2102 ) ],
+            ] ]
+        );
+    }
+
+    public function test_empty_hour_fields_do_not_restrict_the_coupon(): void
+    {
+        $coupon = $this->createCoupon();
+        $coupon->valid_hours_start = null;
+        $coupon->valid_hours_end = null;
+        $coupon->valid_until = null;
+        $coupon->save();
+
+        $service = app( CustomerService::class );
+        $result = $service->checkCouponExistence(
+            [ 'coupon_id' => $coupon->id ],
+            [ 'products' => [
+                [ 'product' => $this->makeProduct( 1103, 2103 ) ],
+            ] ]
+        );
+
+        $this->assertTrue( $coupon->is( $result ) );
+        $this->assertTrue( $service->couponIsWithinDailyWindow( $coupon, Carbon::parse( '2026-01-01 23:15:00' ) ) );
+
+        $coupon->valid_hours_start = '2020-01-01 22:00:00';
+        $coupon->valid_hours_end = '2020-01-01 02:00:00';
+
+        $this->assertTrue( $service->couponIsWithinDailyWindow( $coupon, Carbon::parse( '2026-06-01 23:30:00' ) ) );
+        $this->assertFalse( $service->couponIsWithinDailyWindow( $coupon, Carbon::parse( '2026-06-01 12:00:00' ) ) );
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
     }
 
     private function createCoupon(): Coupon

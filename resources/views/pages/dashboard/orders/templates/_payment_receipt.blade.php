@@ -11,6 +11,20 @@ use App\Classes\Hook;
             <img src="{{ ns()->option->get( 'ns_invoice_receipt_logo' ) }}" alt="{{ ns()->option->get( 'ns_store_name' ) }}">
             @endif
         </div>
+        @php
+            $storeAddress = trim( (string) ( ns()->option->get( 'ns_store_address' ) ?: '' ) );
+            $storeCity = trim( (string) ( ns()->option->get( 'ns_store_city' ) ?: '' ) );
+        @endphp
+        @if ( $storeAddress !== '' || $storeCity !== '' )
+        <div class="px-2 pt-2 text-center text-sm text-black">
+            @if ( $storeAddress !== '' )
+            <div>{{ $storeAddress }}</div>
+            @endif
+            @if ( $storeCity !== '' )
+            <div>{{ $storeCity }}</div>
+            @endif
+        </div>
+        @endif
         <div class="p-2 border-b border-gray-700">
             <div class="flex flex-wrap -mx-2 text-sm">
                 <div class="px-2 w-1/2">
@@ -96,7 +110,7 @@ use App\Classes\Hook;
                         <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( $order->tendered ) }}</td>
                     </tr>
                     @if ( in_array( $order->payment_status, [ 'refunded', 'partially_refunded' ]) )
-                        @foreach( $order->refund as $refund )
+                        @foreach( $order->refunds ?? [] as $refund )
                         <tr>
                             <td colspan="2" class="p-2 border-b border-gray-800 text-sm font-semibold">{{ __( 'Refunded' ) }}</td>
                             <td class="p-2 border-b border-gray-800 text-sm text-right">{{ ns()->currency->define( - $refund->total ) }}</td>

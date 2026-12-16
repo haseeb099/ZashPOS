@@ -5,6 +5,7 @@ namespace Tests\Traits;
 use App\Exceptions\NotAllowedException;
 use App\Models\Register;
 use App\Models\RegisterHistory;
+use App\Models\User;
 use App\Services\CashRegistersService;
 
 trait WithCashRegisterTest
@@ -156,6 +157,8 @@ trait WithCashRegisterTest
 
     protected function attemptCashInRegister( Register $register )
     {
+        $this->actAsRegisterOwner( $register );
+
         $initialBalance = $register->balance;
 
         $response = $this->withSession( $this->app[ 'session' ]->all() )
@@ -176,6 +179,7 @@ trait WithCashRegisterTest
 
     protected function attemptCashOutRegister( Register $register )
     {
+        $this->actAsRegisterOwner( $register );
         $register->refresh();
 
         $initialBalance = $register->balance;
@@ -260,8 +264,24 @@ trait WithCashRegisterTest
         $this->assertTrue( $registerHistory->value == 100, 'The cash opening operation amount doesn\'t match' );
     }
 
+    /**
+     * Cash in, cash out, and close must use the cashier who opened the register.
+     * A later test that signs in as a random administrator is rejected with 403.
+     */
+    protected function actAsRegisterOwner( Register $register ): void
+    {
+        $register->refresh();
+
+        if ( $register->used_by ) {
+            $this->attemptAuthenticate( User::find( $register->used_by ) );
+        }
+    }
+
     protected function attemptCloseRegister( Register $register )
     {
+        $this->actAsRegisterOwner( $register );
+        $register->refresh();
+
         $response = $this->withSession( $this->app[ 'session' ]->all() )
             ->json( 'POST', 'api/cash-registers/close/' . $register->id, [
                 'amount' => $register->balance,

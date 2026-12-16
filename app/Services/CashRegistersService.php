@@ -6,6 +6,8 @@ use App\Events\CashRegisterHistoryAfterAllDeletedEvent;
 use App\Exceptions\NotAllowedException;
 use App\Models\Order;
 use App\Models\OrderPayment;
+use App\Models\OrderRefund;
+use App\Models\PaymentType;
 use App\Models\Register;
 use App\Models\RegisterHistory;
 use App\Models\User;
@@ -80,6 +82,10 @@ class CashRegistersService
         $registerHistory->description = $description;
         $registerHistory->save();
 
+        $expected = ns()->currency->define( $register->balance )->toFloat();
+        $counted = ns()->currency->define( $amount )->toFloat();
+        $difference = ns()->currency->define( $counted )->subtractBy( $expected )->toFloat();
+
         $register->status = Register::STATUS_CLOSED;
         $register->used_by = null;
         $register->balance = 0;
@@ -91,6 +97,10 @@ class CashRegistersService
             'data' => [
                 'register' => $register,
                 'history' => $registerHistory,
+                'expected' => $expected,
+                'counted' => $counted,
+                'difference' => $difference,
+                'z_report_url' => ns()->url( '/dashboard/cash-registers/z-report/' . $register->id ),
             ],
         ];
     }
@@ -150,6 +160,8 @@ class CashRegistersService
          * then we'll create it for the payment.
          */
         if ( ! $cashRegisterHistory instanceof RegisterHistory ) {
+            $isCash = $this->isCashPaymentIdentifier( $orderPayment->identifier );
+            $amount = ns()->currency->define( $orderPayment->value )->rounded();
             $cashRegisterHistory = new RegisterHistory;
             $cashRegisterHistory->register_id = $orderPayment->order->register_id;
             $cashRegisterHistory->payment_id = $orderPayment->id;
@@ -157,9 +169,12 @@ class CashRegistersService
             $cashRegisterHistory->order_id = $orderPayment->order_id;
             $cashRegisterHistory->action = RegisterHistory::ACTION_ORDER_PAYMENT;
             $cashRegisterHistory->author_id = $orderPayment->order->author_id;
-            $cashRegisterHistory->balance_before = $register->balance;
-            $cashRegisterHistory->value = ns()->currency->define( $orderPayment->value )->toFloat();
-            $cashRegisterHistory->balance_after = ns()->currency->define( $register->balance )->additionateBy( $orderPayment->value )->toFloat();
+            $cashRegisterHistory->description = $orderPayment->payment_label;
+            $cashRegisterHistory->balance_before = ns()->currency->define( $register->balance )->rounded();
+            $cashRegisterHistory->value = $amount;
+            $cashRegisterHistory->balance_after = $isCash
+                ? ns()->currency->define( $register->balance )->additionateBy( $amount )->rounded()
+                : ns()->currency->define( $register->balance )->rounded();
             $cashRegisterHistory->save();
 
             return [
@@ -265,15 +280,41 @@ class CashRegistersService
     {
         $register = Register::find( $registerHistory->register_id );
 
-        if ( $register instanceof Register && $register->status === Register::STATUS_OPENED ) {
-            if ( in_array( $registerHistory->action, RegisterHistory::IN_ACTIONS ) ) {
-                $register->balance += $registerHistory->value;
-            } elseif ( in_array( $registerHistory->action, RegisterHistory::OUT_ACTIONS ) ) {
-                $register->balance -= $registerHistory->value;
-            }
-
-            $register->save();
+        if ( ! $register instanceof Register || $register->status !== Register::STATUS_OPENED ) {
+            return;
         }
+
+        if ( ! $this->movesDrawer( $registerHistory ) ) {
+            return;
+        }
+
+        if ( in_array( $registerHistory->action, RegisterHistory::IN_ACTIONS ) ) {
+            $register->balance += $registerHistory->value;
+        } elseif ( in_array( $registerHistory->action, RegisterHistory::OUT_ACTIONS ) ) {
+            $register->balance -= $registerHistory->value;
+        }
+
+        $register->save();
+    }
+
+    /**
+     * Only cash payments, cash change and cash refunds move the drawer.
+     * Card and bank rows stay on the history for the audit trail.
+     */
+    private function movesDrawer( RegisterHistory $history ): bool
+    {
+        if ( $history->action !== RegisterHistory::ACTION_ORDER_PAYMENT ) {
+            return true;
+        }
+
+        $cashTypeId = PaymentType::query()->where( 'identifier', OrderPayment::PAYMENT_CASH )->value( 'id' );
+
+        return $cashTypeId && (int) $history->payment_type_id === (int) $cashTypeId;
+    }
+
+    private function isCashPaymentIdentifier( ?string $identifier ): bool
+    {
+        return $identifier === OrderPayment::PAYMENT_CASH;
     }
 
     /**
@@ -303,17 +344,13 @@ class CashRegistersService
             ->orderBy( 'id', 'desc' )
             ->first();
 
-        $totalInActions = RegisterHistory::whereIn(
-            'action', RegisterHistory::IN_ACTIONS
-        )
-            ->where( 'created_at', '>=', $lastOpeningAction->created_at )
-            ->where( 'register_id', $cashRegister->id )->sum( 'value' );
+        $sessionHistories = RegisterHistory::where( 'created_at', '>=', $lastOpeningAction->created_at )
+            ->where( 'register_id', $cashRegister->id )
+            ->get()
+            ->filter( fn( RegisterHistory $history ) => $this->movesDrawer( $history ) );
 
-        $totalOutActions = RegisterHistory::whereIn(
-            'action', RegisterHistory::OUT_ACTIONS
-        )
-            ->where( 'created_at', '>=', $lastOpeningAction->created_at )
-            ->where( 'register_id', $cashRegister->id )->sum( 'value' );
+        $totalInActions = $sessionHistories->whereIn( 'action', RegisterHistory::IN_ACTIONS )->sum( 'value' );
+        $totalOutActions = $sessionHistories->whereIn( 'action', RegisterHistory::OUT_ACTIONS )->sum( 'value' );
 
         $cashRegister->balance = ns()->currency->define( $totalInActions )->subtractBy( $totalOutActions )->toFloat();
 
@@ -333,12 +370,11 @@ class CashRegistersService
      */
     public function saveOrderChange( Order $order )
     {
-        // If we might assume only paid orders are passed here,
-        // we'll still need make sure to check the payment status
-        if ( $order->payment_status == Order::PAYMENT_PAID && $order->change > 0 ) {
+        // Change is the cash handed back at checkout. Refunds and a closed drawer must not create one.
+        if ( $order->payment_status == Order::PAYMENT_PAID && $order->change > 0 && ! $order->refunds()->exists() ) {
             $register = Register::find( $order->register_id );
 
-            if ( $register instanceof Register ) {
+            if ( $register instanceof Register && $register->status === Register::STATUS_OPENED ) {
                 $registerHistory = RegisterHistory::where( 'order_id', $order->id )
                     ->where( 'action', RegisterHistory::ACTION_ORDER_CHANGE )
                     ->firstOrNew();
@@ -364,7 +400,7 @@ class CashRegistersService
      * @todo we should add a custom action label besed
      * on the order payment type.
      */
-    public function getActionLabel( string $label ): string
+    public function getActionLabel( string $label, ?string $paymentTypeLabel = null ): string
     {
         switch ( $label ) {
             case RegisterHistory::ACTION_CASHING:
@@ -386,15 +422,66 @@ class CashRegistersService
                 return __( 'Opening' );
                 break;
             case RegisterHistory::ACTION_REFUND:
-                return __( 'Refund' );
+                return $paymentTypeLabel
+                    ? sprintf( __( 'Refund — %s' ), $paymentTypeLabel )
+                    : __( 'Refund' );
                 break;
             case RegisterHistory::ACTION_ORDER_PAYMENT:
-                return __( 'Cash Payment' );
+                return $paymentTypeLabel ?: __( 'Cash Payment' );
                 break;
             default:
                 return $label;
                 break;
         }
+    }
+
+    /**
+     * Cash refunds leave an open drawer. A closed register is never written to.
+     * If the sale's register is closed, the cashier's currently open register is used.
+     * With no open register the refund still completes and is not posted to a drawer,
+     * so a back-office refund does not invent a shortage on a closed session.
+     */
+    public function saveCashRefund( Order $order, OrderRefund $refund ): void
+    {
+        if ( $refund->payment_method !== OrderPayment::PAYMENT_CASH || (float) $refund->total <= 0 ) {
+            return;
+        }
+
+        if ( ns()->option->get( 'ns_pos_registers_enabled', 'no' ) !== 'yes' ) {
+            return;
+        }
+
+        $register = Register::find( $order->register_id );
+
+        if ( ! $register instanceof Register || $register->status !== Register::STATUS_OPENED ) {
+            $register = Register::opened()->usedBy( Auth::id() )->first();
+        }
+
+        if ( ! $register instanceof Register || $register->status !== Register::STATUS_OPENED ) {
+            return;
+        }
+
+        $alreadyRecorded = RegisterHistory::where( 'order_id', $order->id )
+            ->where( 'action', RegisterHistory::ACTION_REFUND )
+            ->where( 'description', 'refund:' . $refund->id )
+            ->exists();
+
+        if ( $alreadyRecorded ) {
+            return;
+        }
+
+        $amount = ns()->currency->define( $refund->total )->rounded();
+        $history = new RegisterHistory;
+        $history->register_id = $register->id;
+        $history->order_id = $order->id;
+        $history->action = RegisterHistory::ACTION_REFUND;
+        $history->author_id = Auth::id() ?: $order->author_id;
+        $history->payment_type_id = PaymentType::query()->where( 'identifier', OrderPayment::PAYMENT_CASH )->value( 'id' ) ?? 0;
+        $history->description = 'refund:' . $refund->id;
+        $history->balance_before = ns()->currency->define( $register->balance )->rounded();
+        $history->value = $amount;
+        $history->balance_after = ns()->currency->define( $register->balance )->subtractBy( $amount )->rounded();
+        $history->save();
     }
 
     /**
@@ -429,6 +516,7 @@ class CashRegistersService
         $register->status_label = $this->getRegisterStatusLabel( $register->status );
         $register->opening_balance = 0;
         $register->total_sale_amount = 0;
+        $register->total_refund_amount = 0;
 
         if ( $register->status === Register::STATUS_OPENED ) {
             $history = $register->history()
@@ -437,9 +525,18 @@ class CashRegistersService
 
             $register->opening_balance = $history->value;
 
-            $register->total_sale_amount = Order::paid()
+            $sessionOrders = Order::query()
+                ->reportable()
                 ->where( 'register_id', $register->id )
-                ->where( 'created_at', '>=', $history->created_at )
+                ->where( 'created_at', '>=', $history->created_at );
+
+            /**
+             * Sales is the remaining total of paid, partial, and refunded orders.
+             * A partially refunded order stays in the figure at its net total.
+             */
+            $register->total_sale_amount = (float) ( clone $sessionOrders )->sum( 'total' );
+            $register->total_refund_amount = (float) OrderRefund::query()
+                ->whereIn( 'order_id', ( clone $sessionOrders )->select( 'id' ) )
                 ->sum( 'total' );
         }
 
@@ -471,6 +568,36 @@ class CashRegistersService
             ->orderBy( 'id', 'desc' )
             ->first();
 
+        if ( ! $opening instanceof RegisterHistory ) {
+            $user = Auth::user();
+
+            return (object) [
+                'register' => $register,
+                'opening' => null,
+                'closing' => null,
+                'user' => $user,
+                'openedOn' => __( 'Never opened' ),
+                'closedOn' => __( 'No session' ),
+                'sessionDuration' => '0:00',
+                'openingBalance' => ns()->currency->define( 0 ),
+                'closingBalance' => ns()->currency->define( 0 ),
+                'difference' => 0,
+                'totalGrossSales' => ns()->currency->define( 0 ),
+                'totalDiscounts' => ns()->currency->define( 0 ),
+                'totalShippings' => ns()->currency->define( 0 ),
+                'totalTaxes' => ns()->currency->define( 0 ),
+                'totalSales' => ns()->currency->define( 0 ),
+                'categories' => [],
+                'cashier' => __( 'N/A' ),
+                'histories' => collect(),
+                'orders' => collect(),
+                'payments' => collect(),
+                'cashOnHand' => 0,
+                'products' => [],
+                'emptySession' => true,
+            ];
+        }
+
         $closing = RegisterHistory::where( 'register_id', $register->id )
             ->where( 'action', RegisterHistory::ACTION_CLOSING )
             ->where( 'id', '>', $opening->id )
@@ -482,33 +609,51 @@ class CashRegistersService
             ->orderBy( 'id', 'desc' )
             ->get();
 
-        $orders = Order::paid()
+        $sessionEnds = $closing?->created_at ?? now()->toDateTimeString();
+
+        $orders = Order::reportable()
             ->with( 'products' )
             ->where( 'register_id', $register->id )
-            ->whereBetween( 'created_at', [ $opening->created_at, $closing->created_at ?? now()->toDateTimeString() ] )
+            ->whereBetween( 'created_at', [ $opening->created_at, $sessionEnds ] )
             ->get();
 
-        $payments = OrderPayment::whereIn( 'order_id', $orders->pluck( 'id' ) )
-            ->select( 'nexopos_payments_types.identifier', DB::raw( 'SUM(value) as total_amount' ), 'label' )
-            ->groupBy( [ 'identifier', 'label' ] )
-            ->join( 'nexopos_payments_types', 'nexopos_payments_types.identifier', '=', 'nexopos_orders_payments.identifier' )
+        $paymentsTable = ( new OrderPayment )->getTable();
+        $typesTable = ( new PaymentType )->getTable();
+        $prefixedPayments = DB::getTablePrefix() . $paymentsTable;
+
+        $payments = OrderPayment::query()
+            ->whereIn( $paymentsTable . '.order_id', $orders->pluck( 'id' ) )
+            ->join( $typesTable, $typesTable . '.identifier', '=', $paymentsTable . '.identifier' )
+            ->select(
+                $typesTable . '.identifier as payment_identifier',
+                DB::raw( 'SUM(' . $prefixedPayments . '.value) as total_amount' ),
+                $typesTable . '.label'
+            )
+            ->groupBy( $typesTable . '.identifier', $typesTable . '.label' )
             ->get();
 
         $totalCashPayment = OrderPayment::whereIn( 'order_id', $orders->pluck( 'id' ) )
             ->where( 'identifier', OrderPayment::PAYMENT_CASH )
             ->sum( 'value' );
 
-        $totalChange = $orders->sum( 'change' );
+        $totalCashRefunds = RegisterHistory::where( 'register_id', $register->id )
+            ->where( 'action', RegisterHistory::ACTION_REFUND )
+            ->where( 'created_at', '>=', $opening->created_at )
+            ->where( 'created_at', '<=', $sessionEnds )
+            ->sum( 'value' );
+
+        $totalChange = $orders->sum( fn( $order ) => max( 0, (float) $order->change ) );
         $cashOnHand = ns()->currency->define( $opening->value )
             ->additionateBy( $totalCashPayment )
             ->subtractBy( $totalChange )
+            ->subtractBy( $totalCashRefunds )
             ->toFloat();
 
         $openedOn = ns()->date->getFormatted( $opening->created_at );
         $closedOn = $closing ? ns()->date->getFormatted( $closing->created_at ) : __( 'Session Ongoing' );
 
         $openingBalance = ns()->currency->define( $opening->value );
-        $closingBalance = ns()->currency->define( $closing->value ?? 0 );
+        $closingBalance = ns()->currency->define( $closing?->value ?? 0 );
 
         $rawTotalSales = $orders->sum( 'total' );
         $rawTotalShippings = $orders->sum( 'shipping' );
@@ -523,11 +668,11 @@ class CashRegistersService
         $totalTaxes = ns()->currency->define( $rawTotalTaxes );
 
         $sessionDuration = $this->diffInTime(
-            $closing->created_at ?? now()->toDateTimeString(),
+            $closing?->created_at ?? now()->toDateTimeString(),
             $opening->created_at,
         );
 
-        $difference = ns()->currency->define( $closing->value ?? 0 )
+        $difference = ns()->currency->define( $closing?->value ?? 0 )
             ->subtractBy(
                 ns()->currency
                     ->define( $opening->value )
@@ -573,6 +718,7 @@ class CashRegistersService
 
         $user = User::find( $opening->author_id );
         $cashier = $user->first_name . ' ' . $user->last_name . '(' . $user->username . ')';
+        $emptySession = false;
 
         return (object) compact(
             'register',
@@ -596,7 +742,8 @@ class CashRegistersService
             'payments',
             'cashOnHand',
             'products',
-            'user'
+            'user',
+            'emptySession'
         );
     }
 }
