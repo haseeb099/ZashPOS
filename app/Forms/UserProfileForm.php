@@ -2,6 +2,7 @@
 
 namespace App\Forms;
 
+use App\Classes\PasswordPolicy;
 use App\Classes\Hook;
 use App\Classes\JsonResponse;
 use App\Models\CustomerAddress;
@@ -142,6 +143,15 @@ class UserProfileForm extends SettingsPage
                     'message' => __( 'Wrong old password provided' ),
                 ];
             } else {
+                if ( $error = PasswordPolicy::firstError( $request->input( 'security.password' ) ) ) {
+                    $validator->errors()->add( 'security.password', $error );
+
+                    return [
+                        'status' => 'error',
+                        'message' => $error,
+                    ];
+                }
+
                 $user = User::find( Auth::id() );
                 $user->password = Hash::make( $request->input( 'security.password' ) );
                 $user->save();

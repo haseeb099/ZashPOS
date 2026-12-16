@@ -182,8 +182,8 @@ class CreateUserCommand extends Command
                 return false;
             }
 
-            if ( strlen( $this->password ) < 5 ) {
-                $this->error( 'The provided password is too short.' );
+            if ( $error = \App\Classes\PasswordPolicy::firstError( $this->password ) ) {
+                $this->error( $error . ' ' . \App\Classes\PasswordPolicy::description() );
             } else {
                 break;
             }

@@ -36,13 +36,13 @@ class AuthRegisterFields extends FieldsService
             FormInput::password(
                 label: __( 'Password' ),
                 description: __( 'Provide your password.' ),
-                validation: 'required|min:6',
+                validation: 'required|min:10',
                 name: 'password',
             ),
             FormInput::password(
                 label: __( 'Password Confirm' ),
                 description: __( 'Should be the same as the password.' ),
-                validation: 'required|min:6|same:password',
+                validation: 'required|min:10|same:password',
                 name: 'password_confirm',
             ),
         ] );

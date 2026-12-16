@@ -33,8 +33,8 @@ class HardResetTest extends TestCase
                 'ns_store_name' => env( 'NS_RESET_APPNAME', 'NexoPOS' ),
                 'admin_email' => env( 'NS_RESET_MAIL', 'contact@nexopos.com' ),
                 'admin_username' => env( 'NS_RESET_USERNAME', 'admin' ),
-                'password' => env( 'NS_RESET_PASSWORD', 123456 ),
-                'confirm_password' => env( 'NS_RESET_PASSWORD', 123456 ),
+                'password' => env( 'NS_RESET_PASSWORD', 'Reset-Admin-2026!' ),
+                'confirm_password' => env( 'NS_RESET_PASSWORD', 'Reset-Admin-2026!' ),
             ] );
 
         $response->assertStatus( 200 );

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Classes\PasswordPolicy;
 use App\Models\Customer;
 use App\Models\CustomerGroup;
 use App\Models\PaymentType;
@@ -128,7 +129,7 @@ class FirstCustomerDemoSeeder extends Seeder
         $customer->first_name = 'Jane';
         $customer->last_name = 'Doe';
         $customer->email = 'jane@zashpos.test';
-        $customer->password = $customer->password ?: Hash::make( 'Password123!' );
+        $customer->password = $customer->password ?: Hash::make( PasswordPolicy::generate() );
         $customer->active = false;
         $customer->group_id = $group->id;
         $customer->author_id = $customer->author_id ?: $admin->id;
@@ -144,8 +145,10 @@ class FirstCustomerDemoSeeder extends Seeder
     }
 
     /**
-     * A cashier with a known password. No activation token, so sign-in does
-     * not send them through the set-new-password screen.
+     * A cashier with a strong password. ZASHPOS_DEMO_PASSWORD sets it (and
+     * resets it on every run); otherwise a new cashier gets a random password
+     * that is printed once. No activation token, so sign-in does not send them
+     * through the set-new-password screen.
      */
     private function cashier( User $admin ): void
     {
@@ -159,8 +162,18 @@ class FirstCustomerDemoSeeder extends Seeder
         $cashier->activation_token = null;
         $cashier->activation_expiration = null;
 
-        if ( ! $cashier->exists || $cashier->password === null || $cashier->password === '' ) {
-            $cashier->password = Hash::make( 'Password123!' );
+        $configured = (string) config( 'nexopos.demo_password', '' );
+
+        if ( $configured !== '' ) {
+            if ( $error = PasswordPolicy::firstError( $configured ) ) {
+                throw new \InvalidArgumentException( 'ZASHPOS_DEMO_PASSWORD: ' . $error );
+            }
+
+            $cashier->password = Hash::make( $configured );
+        } elseif ( ! $cashier->exists || $cashier->password === null || $cashier->password === '' ) {
+            $password = PasswordPolicy::generate();
+            $cashier->password = Hash::make( $password );
+            $this->command?->warn( sprintf( 'Demo cashier "cashier" password: %s (shown once, change it after sign-in).', $password ) );
         }
 
         $cashier->save();

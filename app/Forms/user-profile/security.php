@@ -13,7 +13,7 @@ return [
             'name' => 'password',
             'type' => 'password',
             'description' => __( 'Change your password with a better stronger password.' ),
-            'validation' => 'sometimes|min:6',
+            'validation' => 'sometimes|min:10',
         ], [
             'label' => __( 'Password Confirmation' ),
             'name' => 'password_confirm',

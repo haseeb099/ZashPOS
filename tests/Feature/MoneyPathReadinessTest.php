@@ -81,7 +81,9 @@ class MoneyPathReadinessTest extends TestCase
         $fresh = Order::with( 'refunds' )->find( $order[ 'id' ] );
 
         $this->assertEquals( 1.74, (float) $refunded[ 'data' ][ 'orderRefund' ][ 'total' ] );
-        $this->assertEquals( 0.0, (float) $fresh->total );
+        // The sold total stays on the order; the refund is recorded on its own.
+        $this->assertEquals( 1.74, (float) $fresh->total );
+        $this->assertEquals( 1.74, (float) $fresh->refunds->sum( 'total' ) );
         $this->assertSame( Order::PAYMENT_REFUNDED, $fresh->payment_status );
         $this->assertGreaterThanOrEqual( 0, (float) $customer->fresh()->purchases_amount );
         $this->assertEquals(
@@ -546,8 +548,8 @@ class MoneyPathReadinessTest extends TestCase
         $fresh = Order::find( $order[ 'id' ] );
 
         $this->assertEquals( 1.57, $payout );
-        $this->assertEquals( 1.57, round( $before - (float) $fresh->total, 2 ) );
-        $this->assertEquals( 5.50, (float) $fresh->total );
+        $this->assertEquals( round( $before, 2 ), round( (float) $fresh->total, 2 ) );
+        $this->assertSame( Order::PAYMENT_PARTIALLY_REFUNDED, $fresh->payment_status );
 
         $drawer = RegisterHistory::where( 'register_id', $register->id )
             ->where( 'action', RegisterHistory::ACTION_REFUND )
@@ -636,14 +638,21 @@ class MoneyPathReadinessTest extends TestCase
 
         $fresh = Order::with( 'products' )->find( $order[ 'id' ] );
         $this->assertEquals( 1.42, (float) $refunded[ 'data' ][ 'orderRefund' ][ 'total' ] );
-        $this->assertEquals( 0.52, (float) $fresh->tax_value );
-        $this->assertEquals( 0.52, (float) $fresh->products_tax_value );
+
+        // The original sale is unchanged: total, tax and the Cola x2 line.
+        $this->assertEquals( 6.40, (float) $fresh->total );
+        $this->assertEquals( 0.67, (float) $fresh->tax_value );
+        $this->assertEquals( 0.67, (float) $fresh->products_tax_value );
+        $this->assertSame( Order::PAYMENT_PARTIALLY_REFUNDED, $fresh->payment_status );
+        $freshCola = $fresh->products->firstWhere( 'id', $colaLine[ 'id' ] );
+        $this->assertEquals( 2.0, (float) $freshCola->quantity );
+        $this->assertEquals( 1.0, (float) $freshCola->refunded_quantity );
 
         $receipt = $this->withSession( $this->app[ 'session' ]->all() )
             ->get( 'dashboard/orders/receipt/' . $order[ 'id' ] );
         $receipt->assertOk();
         $receipt->assertSee( __( 'Product Taxes' ) );
-        $receipt->assertSee( trim( (string) ns()->currency->define( 0.52 ) ) );
+        $receipt->assertSee( trim( (string) ns()->currency->define( 0.67 ) ) );
         $receipt->assertDontSee( __( 'Unassigned Tax Group' ) );
         $receipt->assertDontSee( '(x0)' );
 
@@ -654,6 +663,52 @@ class MoneyPathReadinessTest extends TestCase
         $refundReceipt->assertSee( trim( (string) ns()->currency->define( 0.23 ) ) );
         $refundReceipt->assertSee( trim( (string) ns()->currency->define( 0.15 ) ) );
         $refundReceipt->assertSee( trim( (string) ns()->currency->define( 1.42 ) ) );
+
+        // The second Cola rounds the same way as the first (no 1.42 / 1.43 drift).
+        $secondCola = $this->refundOrder( $order, OrderPayment::PAYMENT_CASH, [
+            [
+                'id' => $colaLine[ 'id' ],
+                'quantity' => 1,
+                'unit_price' => 1.50,
+                'condition' => OrderProductRefund::CONDITION_UNSPOILED,
+                'description' => 'Second cola returned',
+            ],
+        ] );
+        $this->assertEquals( 1.42, (float) $secondCola[ 'data' ][ 'orderRefund' ][ 'total' ] );
+
+        // Nothing more of the Cola line can be refunded.
+        $tooMany = $this->withSession( $this->app[ 'session' ]->all() )
+            ->json( 'POST', 'api/orders/' . $order[ 'id' ] . '/refund', [
+                'payment' => [ 'identifier' => OrderPayment::PAYMENT_CASH ],
+                'total' => $order[ 'total' ],
+                'products' => [ [
+                    'id' => $colaLine[ 'id' ],
+                    'quantity' => 1,
+                    'unit_price' => 1.50,
+                    'condition' => OrderProductRefund::CONDITION_UNSPOILED,
+                    'description' => 'Too many',
+                ] ],
+            ] );
+        $this->assertFalse( $tooMany->isSuccessful() );
+        $this->assertStringContainsString( 'exceeds the remaining refundable quantity', (string) $tooMany->getContent() );
+
+        // Returning the last line pays what is left, so refunds equal the sale.
+        $soapLine = collect( $order[ 'products' ] )->firstWhere( 'product_id', $soap->id );
+        $lastRefund = $this->refundOrder( $order, OrderPayment::PAYMENT_CASH, [
+            [
+                'id' => $soapLine[ 'id' ],
+                'quantity' => 1,
+                'unit_price' => 3.74,
+                'condition' => OrderProductRefund::CONDITION_UNSPOILED,
+                'description' => 'Soap returned',
+            ],
+        ] );
+        $this->assertEquals( 3.56, (float) $lastRefund[ 'data' ][ 'orderRefund' ][ 'total' ] );
+
+        $done = Order::with( 'refunds' )->find( $order[ 'id' ] );
+        $this->assertEquals( 6.40, (float) $done->total );
+        $this->assertEquals( 6.40, round( (float) $done->refunds->sum( 'total' ), 2 ) );
+        $this->assertSame( Order::PAYMENT_REFUNDED, $done->payment_status );
 
         $single = $this->placeOrder( $customer, [
             $line( $cola, 1.50, 1 ),

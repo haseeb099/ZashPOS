@@ -4,6 +4,7 @@ import { roundMoney } from './money.js';
  * Same payout as OrdersService::allocateRefundPayout:
  * returned merchandise minus its share of discount and coupons,
  * plus exclusive tax and refunded shipping, capped at what was collected.
+ * A refund that returns every remaining unit at the sold price pays the rest.
  */
 export function refundPayout({
     subtotal,
@@ -16,6 +17,8 @@ export function refundPayout({
     orderTotal = 0,
     alreadyRefunded = 0,
     precision = 2,
+    returnsEverything = false,
+    shippingKept = 0,
 }) {
     const lineGross = lines.reduce((sum, line) => {
         return sum + (Number(line.unit_price) || 0) * (Number(line.quantity) || 0);
@@ -47,6 +50,12 @@ export function refundPayout({
 
     const collected = Math.min(Number(tendered) || 0, Math.max(0, Number(orderTotal) || 0));
     const refundable = Math.max(0, roundMoney(collected - (Number(alreadyRefunded) || 0), precision));
+
+    // The refund that returns everything left pays what is left, so the
+    // refunds add up to the sold total instead of drifting by a cent.
+    if (returnsEverything && (Number(tendered) || 0) >= (Number(orderTotal) || 0)) {
+        net = Math.max(0, roundMoney(refundable - (Number(shippingKept) || 0), precision));
+    }
 
     return Math.min(net, refundable);
 }

@@ -531,8 +531,8 @@ class CashRegistersService
                 ->where( 'created_at', '>=', $history->created_at );
 
             /**
-             * Sales is the remaining total of paid, partial, and refunded orders.
-             * A partially refunded order stays in the figure at its net total.
+             * Sales is the sold total of paid, partial, and refunded orders.
+             * A refund does not reduce an order total; it is listed in Refunds.
              */
             $register->total_sale_amount = (float) ( clone $sessionOrders )->sum( 'total' );
             $register->total_refund_amount = (float) OrderRefund::query()
@@ -667,6 +667,16 @@ class CashRegistersService
         $totalShippings = ns()->currency->define( $rawTotalShippings );
         $totalTaxes = ns()->currency->define( $rawTotalTaxes );
 
+        /**
+         * Orders keep their sold total after a refund, so refunds are listed
+         * on their own and the net figure is sales minus refunds.
+         */
+        $rawTotalRefunds = (float) OrderRefund::query()
+            ->whereIn( 'order_id', $orders->pluck( 'id' ) )
+            ->sum( 'total' );
+        $totalRefunds = ns()->currency->define( $rawTotalRefunds );
+        $netSales = ns()->currency->define( $rawTotalSales )->subtractBy( $rawTotalRefunds );
+
         $sessionDuration = $this->diffInTime(
             $closing?->created_at ?? now()->toDateTimeString(),
             $opening->created_at,
@@ -736,6 +746,8 @@ class CashRegistersService
             'totalShippings',
             'totalTaxes',
             'totalSales',
+            'totalRefunds',
+            'netSales',
             'categories',
             'cashier',
             'sessionDuration',

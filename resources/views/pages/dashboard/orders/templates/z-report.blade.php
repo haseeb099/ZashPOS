@@ -86,6 +86,16 @@
                         <td colspan="2" class="p-1">{{ __( 'Total' ) }}</td>
                         <td class="p-1 text-right">{{ $totalSales }}</td>
                     </tr>
+                    @isset( $totalRefunds )
+                    <tr>
+                        <td colspan="2" class="p-1">{{ __( 'Refunds' ) }}</td>
+                        <td class="p-1 text-right">{{ $totalRefunds }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" class="p-1">{{ __( 'Net Total' ) }}</td>
+                        <td class="p-1 text-right">{{ $netSales }}</td>
+                    </tr>
+                    @endisset
                 </tbody>
             </table>
             <table class="w-full">

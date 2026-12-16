@@ -501,4 +501,16 @@ return [
         'Asia/Anadyr' => '(GMT+12:00) Asia/Anadyr (Anadyr Time)',
         'Asia/Kamchatka' => '(GMT+12:00) Asia/Kamchatka (Petropavlovsk-Kamchatski Time)',
     ],
+
+    /**
+     * Check new passwords against the breached-password list (haveibeenpwned
+     * range API). Null means: on in production, off elsewhere.
+     */
+    'password_uncompromised' => env( 'ZASHPOS_PASSWORD_UNCOMPROMISED' ),
+
+    /**
+     * Password for the ns:demo cashier. Must meet the password policy. When
+     * empty, a new demo cashier gets a random password printed by ns:demo.
+     */
+    'demo_password' => env( 'ZASHPOS_DEMO_PASSWORD', '' ),
 ];

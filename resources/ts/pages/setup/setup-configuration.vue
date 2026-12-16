@@ -101,9 +101,9 @@ export default {
                             }, {
                                 label: __( 'Password' ),
                                 type: 'password',
-                                description: __( 'What should be the password required for authentication.' ),
+                                description: __( 'At least 10 characters, with upper and lower case letters, a number and a symbol.' ),
                                 name: 'password',
-                                validation: 'required',
+                                validation: 'required|min:10',
                             }, {
                                 label: __( 'Confirm Password' ),
                                 type: 'password',

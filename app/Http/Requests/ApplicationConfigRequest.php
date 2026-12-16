@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Classes\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ApplicationConfigRequest extends FormRequest
@@ -27,7 +28,7 @@ class ApplicationConfigRequest extends FormRequest
             'ns_store_name' => 'required',
             'admin_email' => 'email|required',
             'admin_username' => 'min:5|required',
-            'password' => 'min:6|required',
+            'password' => PasswordPolicy::rules(),
             'confirm_password' => 'same:password',
         ];
     }
