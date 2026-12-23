@@ -62,8 +62,8 @@ export default {
                     error:  error => {
                         this.processing     =   false;
                         this.form.enableFields( this.fields );
-                        this.form.triggerFieldsErrors( this.fields, error.data );
-                        nsSnackBar.error( error.message, 'OK' );
+                        this.form.triggerFieldsErrors( this.fields, error.data || error );
+                        nsSnackBar.error( error.message || __( 'An unexpected error occurred during installation.' ), 'OK' );
                     }
                 });
         },

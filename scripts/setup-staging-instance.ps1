@@ -4,6 +4,7 @@ param(
     [string]$StagingRoot = 'D:\Nexo\ZashPOS-staging-deploy',
     [string]$SourceRoot = '',
     [int]$Port = 8016,
+    [string]$AdminPassword = 'ZashPosStaging#2026!',
     [switch]$SkipComposer
 )
 
@@ -124,7 +125,7 @@ php artisan key:generate --force --no-interaction 2>&1 | ForEach-Object { Log "$
 Assert-LastExit 'key:generate'
 
 Log 'ns:setup on empty SQLite…'
-php artisan ns:setup --store_name="ZashPOS Staging" --admin_username=admin --admin_email=admin@example.com --admin_password=password --language=en --no-interaction 2>&1 | ForEach-Object { Log "$_" }
+php artisan ns:setup --store_name="ZashPOS Staging" --admin_username=admin --admin_email=admin@example.com --admin_password="$AdminPassword" --language=en --no-interaction 2>&1 | ForEach-Object { Log "$_" }
 Assert-LastExit 'ns:setup'
 
 New-Item -ItemType Directory -Force -Path (Join-Path $StagingRoot 'storage\app\zashdine-packages') | Out-Null
@@ -140,5 +141,5 @@ if (Test-Path (Join-Path $SourceRoot 'public\build')) {
 
 Pop-Location
 Log '=== Staging setup finished (ZashDine absent — ready for browser Modules upload) ==='
-Log "Admin: admin / password  URL: http://127.0.0.1:$Port"
+Log "Admin: admin  URL: http://127.0.0.1:$Port"
 Write-Host "OK — see $log"

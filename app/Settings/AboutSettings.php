@@ -44,7 +44,9 @@ class AboutSettings extends SettingsPage
                 __( 'Memory Limit' ) => ini_get( 'memory_limit' ),
             ],
             'developpers' => [
-                __( 'User' ) => exec( 'whoami' ),
+                __( 'User' ) => ( function_exists( 'posix_geteuid' ) && function_exists( 'posix_getpwuid' ) )
+                    ? ( posix_getpwuid( posix_geteuid() )['name'] ?? get_current_user() )
+                    : get_current_user(),
                 __( 'Path' ) => base_path(),
                 __( 'XDebug Enabled' ) => extension_loaded( 'xdebug' ) ? __( 'Yes' ) : __( 'No' ),
             ],

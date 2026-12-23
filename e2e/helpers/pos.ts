@@ -37,8 +37,13 @@ export async function addProduct(page: Page, productName: string, options?: {
         const categoryNames = await grid.getByRole('heading').allTextContents();
 
         for (const categoryName of categoryNames) {
+            const categoryLoaded = page.waitForResponse(
+                (resp) => resp.url().includes('/api/pos/catalog/categories/') && resp.status() === 200,
+                { timeout: 10000 }
+            ).catch(() => null);
             await grid.getByRole('heading', { name: categoryName, exact: true }).click();
-            const found = await product.waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false);
+            await categoryLoaded;
+            const found = await product.waitFor({ state: 'visible', timeout: 1500 }).then(() => true).catch(() => false);
 
             if (found) {
                 break;
@@ -53,7 +58,12 @@ export async function addProduct(page: Page, productName: string, options?: {
                 await expect(quantityBlocking).toBeHidden({ timeout: 15000 });
             }
 
+            const homeLoaded = page.waitForResponse(
+                (resp) => resp.url().includes('/api/pos/catalog/categories') && resp.status() === 200,
+                { timeout: 10000 }
+            ).catch(() => null);
             await page.locator('#grid-breadcrumb').getByRole('link', { name: 'Home', exact: true }).click({ force: true });
+            await homeLoaded;
             await expect(grid.getByRole('heading').first()).toBeVisible();
         }
     }
@@ -99,8 +109,13 @@ export async function saveUnpaidDineIn(page: Page, tableName: string): Promise<v
     await page.locator('#pay-button').click();
     await chooseDineIn(page, tableName);
     await expect(page.locator('#ns-payment-popup')).toBeVisible();
+    const orderSaved = page.waitForResponse(
+        (resp) => resp.url().includes('/api/orders') && ['POST', 'PUT'].includes(resp.request().method()),
+        { timeout: 30000 }
+    );
     await page.getByRole('button', { name: /Save As Unpaid/ }).click();
     await page.locator('#confirm-popup').getByRole('button', { name: 'Yes' }).click();
+    await orderSaved;
     await expect(page.locator('#ns-payment-popup')).toBeHidden({ timeout: 30000 });
 }
 

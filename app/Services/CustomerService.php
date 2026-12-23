@@ -26,6 +26,8 @@ use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class CustomerService
 {
@@ -125,23 +127,29 @@ class CustomerService
 
     public function precheckCustomers( array $fields, $id = null ): void
     {
+        $email = $fields[ 'email' ] ?? null;
+
+        if ( empty( $email ) ) {
+            return;
+        }
+
         if ( $id === null ) {
             /**
              * Let's find if a similar customer exist with
              * the provided email
              */
-            $customer = Customer::byEmail( $fields[ 'email' ] )->first();
+            $customer = Customer::byEmail( $email )->first();
         } else {
             /**
              * Let's find if a similar customer exist using the provided email.
              */
-            $customer = Customer::byEmail( $fields[ 'email' ] )
+            $customer = Customer::byEmail( $email )
                 ->where( 'nexopos_users.id', '<>', $id )
                 ->first();
         }
 
-        if ( $customer instanceof Customer && ! empty( $fields[ 'email' ] ) ) {
-            throw new NotAllowedException( sprintf( __( 'The email "%s" is already used for another customer.' ), $fields[ 'email' ] ) );
+        if ( $customer instanceof Customer ) {
+            throw new NotAllowedException( sprintf( __( 'The email "%s" is already used for another customer.' ), $email ) );
         }
     }
 
@@ -151,6 +159,28 @@ class CustomerService
     public function create( array $fields ): array
     {
         $this->precheckCustomers( $fields );
+
+        if ( empty( $fields[ 'password' ] ) ) {
+            $fields[ 'password' ] = Hash::make( Str::random( 16 ) );
+        } elseif ( ! str_starts_with( (string) $fields[ 'password' ], '$2y$' ) && ! str_starts_with( (string) $fields[ 'password' ], '$argon2' ) ) {
+            $fields[ 'password' ] = Hash::make( (string) $fields[ 'password' ] );
+        }
+
+        if ( empty( $fields[ 'email' ] ) ) {
+            $host = parse_url( url( '/' ), PHP_URL_HOST ) ?: 'nexopos.com';
+            $fields[ 'email' ] = 'customer-' . Str::lower( Str::random( 10 ) ) . '@' . $host;
+        }
+
+        if ( empty( $fields[ 'username' ] ) ) {
+            $fields[ 'username' ] = $fields[ 'email' ];
+        }
+
+        if ( empty( $fields[ 'group_id' ] ) ) {
+            $configuredGroup = ns()->option->get( 'ns_customers_default_group', false );
+            $fields[ 'group_id' ] = ( ! empty( $configuredGroup ) && CustomerGroup::query()->whereKey( $configuredGroup )->exists() )
+                ? $configuredGroup
+                : CustomerGroup::query()->orderBy( 'id' )->value( 'id' );
+        }
 
         /**
          * saving a customer
@@ -172,7 +202,7 @@ class CustomerService
          * Let's check if the customer
          * address informations has been provided
          */
-        $address = $fields[ 'address' ];
+        $address = $fields[ 'address' ] ?? [];
 
         if ( is_array( $address ) ) {
             foreach ( $address as $type => $fields ) {

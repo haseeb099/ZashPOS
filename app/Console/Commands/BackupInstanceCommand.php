@@ -73,9 +73,10 @@ class BackupInstanceCommand extends Command
             // ZipArchive omits empty directories; Finder also skips dotfiles — use a visible sentinel.
             File::put( $storageMirror . DIRECTORY_SEPARATOR . 'zashpos-backup-keep.txt', "ok\n" );
 
+            $stderrNull = PHP_OS_FAMILY === 'Windows' ? '2>NUL' : '2>/dev/null';
             $manifest = [
                 'created_at' => now()->toIso8601String(),
-                'host_git_revision' => trim( (string) @shell_exec( 'git rev-parse HEAD 2>NUL' ) ),
+                'host_git_revision' => trim( (string) @shell_exec( 'git rev-parse HEAD ' . $stderrNull ) ),
                 'nexopos_version' => (string) config( 'nexopos.version' ),
                 'nexopos_host' => (string) config( 'nexopos.host' ),
                 'app_url' => (string) config( 'app.url' ),

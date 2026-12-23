@@ -3,6 +3,9 @@
 namespace App\Jobs;
 
 use App\Models\Customer;
+use App\Models\Order;
+use App\Models\OrderRefund;
+use App\Services\CustomerService;
 use App\Traits\NsSerialize;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -15,35 +18,53 @@ class UncountDeletedOrderForCustomerJob implements ShouldQueue
 
     /**
      * Create a new job instance.
-     *
-     * @return void
      */
-    public function __construct( public $order )
+    public function __construct( public object $order )
     {
         $this->prepareSerialization();
     }
 
     /**
      * Execute the job.
-     *
-     * @return void
      */
-    public function handle()
+    public function handle( CustomerService $customerService ): void
     {
-        $customer = Customer::find( $this->order->customer_id );
+        $customerId = $this->order->customer_id ?? null;
 
-        switch ( $this->order->payment_status ) {
-            case 'paid':
-                $customer->purchases_amount -= $this->order->total;
-                break;
-            case 'partially_paid':
-                $customer->purchases_amount -= $this->order->tendered;
-                break;
-            default:
-                $customer->owed_amount -= $this->order->total;
-                break;
+        if ( empty( $customerId ) ) {
+            return;
         }
 
-        $customer->save();
+        $customer = Customer::find( $customerId );
+
+        if ( ! $customer instanceof Customer ) {
+            return;
+        }
+
+        $paymentStatus = $this->order->payment_status ?? null;
+
+        if ( $paymentStatus === Order::PAYMENT_PAID ) {
+            $customerService->decreasePurchases(
+                customer: $customer,
+                value: (float) ( $this->order->total ?? 0 )
+            );
+        } elseif ( $paymentStatus === Order::PAYMENT_PARTIALLY_REFUNDED ) {
+            $refundedTotal = isset( $this->order->id )
+                ? (float) OrderRefund::where( 'order_id', $this->order->id )->sum( 'total' )
+                : 0.0;
+            $remainingPurchases = max(
+                0.0,
+                ns()->currency->define( $this->order->total ?? 0 )->subtractBy( $refundedTotal )->toFloat()
+            );
+
+            if ( $remainingPurchases > 0 ) {
+                $customerService->decreasePurchases(
+                    customer: $customer,
+                    value: $remainingPurchases
+                );
+            }
+        }
+
+        $customerService->updateCustomerOwedAmount( $customer );
     }
 }

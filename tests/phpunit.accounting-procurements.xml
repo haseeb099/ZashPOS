@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
   xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.4/phpunit.xsd" 
-  bootstrap="vendor/autoload.php" 
+  bootstrap="bootstrap.php" 
   colors="true">
   <testsuites>
     <testsuite name="Sequential-1">
-      <directory suffix="CreateTestDatabaseSQLite.php">./tests/Feature</directory>
-      <directory suffix="HardResetTest.php">./tests/Feature</directory>
-      <directory suffix="AccountingPreTest.php">./tests/Feature</directory>
-      <directory suffix="AccountingProcurementTest.php">./tests/Feature</directory>
-      <directory suffix="AccountingOrderTest.php">./tests/Feature</directory>
-      <directory suffix="AccountingExpenseTest.php">./tests/Feature</directory>
+      <directory suffix="CreateTestDatabaseSQLite.php">./Feature</directory>
+      <directory suffix="HardResetTest.php">./Feature</directory>
+      <directory suffix="AccountingPreTest.php">./Feature</directory>
+      <directory suffix="AccountingProcurementTest.php">./Feature</directory>
+      <directory suffix="AccountingOrderTest.php">./Feature</directory>
+      <directory suffix="AccountingExpenseTest.php">./Feature</directory>
     </testsuite>
   </testsuites>
   <coverage>
     <report>
-      <html outputDirectory="tests/.coverage"/>
+      <html outputDirectory=".coverage"/>
     </report>
   </coverage>
   <php>
@@ -39,7 +39,7 @@
   </php>
   <source>
     <include>
-      <directory>app</directory>
+      <directory>../app</directory>
     </include>
   </source>
 </phpunit>

@@ -12,6 +12,13 @@ use Illuminate\Support\Facades\Schema;
 trait App
 {
     /**
+     * Connection signatures that failed to connect during the current HTTP request.
+     *
+     * @var array<string, bool>
+     */
+    private static array $unreachableConnections = [];
+
+    /**
      * Is installed
      *
      * @return bool
@@ -55,11 +62,25 @@ trait App
 
     private static function checkDatabaseExistence()
     {
+        $defaultConnection = (string) config( 'database.default' );
+        $connectionConfig = config( "database.connections.{$defaultConnection}", [] );
+        $connectionSignature = md5( json_encode( [ $defaultConnection, $connectionConfig ] ) ?: $defaultConnection );
+
+        if ( ! app()->runningInConsole() && isset( self::$unreachableConnections[ $connectionSignature ] ) ) {
+            return false;
+        }
+
         try {
             if ( DB::connection()->getPdo() ) {
+                unset( self::$unreachableConnections[ $connectionSignature ] );
+
                 return Schema::hasTable( 'nexopos_options' );
             }
         } catch ( Exception $e ) {
+            if ( ! app()->runningInConsole() ) {
+                self::$unreachableConnections[ $connectionSignature ] = true;
+            }
+
             return false;
         }
     }
@@ -82,6 +103,7 @@ trait App
 
         switch ( $driver ) {
             case 'mysql':
+            case 'mariadb':
                 return self::hasIndexMySQL( $tableName, $indexName );
 
             case 'sqlite':

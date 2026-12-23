@@ -29,21 +29,33 @@ class SetupService
      */
     public function saveDatabaseSettings( Request $request )
     {
-        $databaseDriver = $request->input( 'database_driver' );
+        $databaseDriver = $request->input( 'database_driver' ) ?: 'mysql';
+        $sqliteDatabasePath = database_path( 'database.sqlite' );
+
+        if ( $databaseDriver === 'sqlite' && ! is_file( $sqliteDatabasePath ) ) {
+            if ( ! is_dir( dirname( $sqliteDatabasePath ) ) ) {
+                mkdir( dirname( $sqliteDatabasePath ), 0755, true );
+            }
+
+            file_put_contents( $sqliteDatabasePath, '' );
+        }
 
         config( [ 'database.connections.test' => [
-            'driver' => $request->input( 'database_driver' ) ?: 'mysql',
+            'driver' => $databaseDriver,
             'host' => $request->input( 'hostname' ),
             'port' => $request->input( 'database_port' ) ?: env( 'DB_PORT', '3306' ),
-            'database' => $request->input( 'database_driver' ) === 'sqlite' ? database_path( 'database.sqlite' ) : $request->input( 'database_name' ),
+            'database' => $databaseDriver === 'sqlite' ? $sqliteDatabasePath : $request->input( 'database_name' ),
             'username' => $request->input( 'username' ),
             'password' => $request->input( 'password' ),
             'unix_socket' => env( 'DB_SOCKET', '' ),
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
-            'prefix' => $request->input( 'database_prefix' ),
+            'prefix' => $request->input( 'database_prefix' ) ?? '',
             'strict' => true,
             'engine' => null,
+            'options' => [
+                \PDO::ATTR_TIMEOUT => 3,
+            ],
         ]] );
 
         try {
@@ -97,8 +109,11 @@ class SetupService
             return response()->json( $message, 403 );
         }
 
-        // we'll empty the database
-        file_put_contents( database_path( 'database.sqlite' ), '' );
+        DB::purge( 'test' );
+
+        if ( $databaseDriver === 'sqlite' ) {
+            file_put_contents( $sqliteDatabasePath, '' );
+        }
 
         $this->updateAppUrl();
         $this->updateAppDBConfiguration( $request->post() );
@@ -124,26 +139,31 @@ class SetupService
 
         ns()->envEditor->set( 'REVERB_APP_ID', 'app-key-' . Str::random( 10 ), overwrite: false );
         ns()->envEditor->set( 'REVERB_APP_KEY', 'app-key-' . Str::random( 10 ), overwrite: false );
-        ns()->envEditor->set( 'REVERB_APP_SECRET', Str::uuid(), overwrite: false );
+        ns()->envEditor->set( 'REVERB_APP_SECRET', (string) Str::uuid(), overwrite: false );
     }
 
     public function updateAppDBConfiguration( $data )
     {
+        $sqlitePath = str_replace( '\\', '/', database_path( 'database.sqlite' ) );
         ns()->envEditor->set( 'DB_CONNECTION', $data[ 'database_driver' ] );
 
         if ( $data[ 'database_driver' ] === 'sqlite' ) {
-            ns()->envEditor->set( 'DB_DATABASE', database_path( 'database.sqlite' ) );
-            ns()->envEditor->set( 'DB_PREFIX', $data[   'database_prefix' ] );
-        } elseif ( $data[ 'database_driver' ] === 'mysql' ) {
+            ns()->envEditor->set(
+                key: 'DB_DATABASE',
+                value: $sqlitePath,
+                quoted: true
+            );
+            ns()->envEditor->set( 'DB_PREFIX', $data[ 'database_prefix' ] ?? '' );
+        } elseif ( in_array( $data[ 'database_driver' ], [ 'mysql', 'mariadb' ], true ) ) {
             ns()->envEditor->set( 'DB_HOST', $data[ 'hostname' ] );
             ns()->envEditor->set(
                 key: 'DB_DATABASE',
-                value: $data[ 'database_name' ] ?: database_path( 'database.sqlite' ),
+                value: $data[ 'database_name' ] ?: $sqlitePath,
                 quoted: true
             );
             ns()->envEditor->set( 'DB_USERNAME', $data[ 'username' ] );
-            ns()->envEditor->set( 'DB_PASSWORD', $data[ 'password' ] );
-            ns()->envEditor->set( 'DB_PREFIX', $data[   'database_prefix' ] );
+            ns()->envEditor->set( 'DB_PASSWORD', $data[ 'password' ] ?? '' );
+            ns()->envEditor->set( 'DB_PREFIX', $data[ 'database_prefix' ] ?? '' );
             ns()->envEditor->set( 'DB_PORT', $data[ 'database_port' ] ?: 3306 );
         }
     }
@@ -156,6 +176,10 @@ class SetupService
      */
     public function runMigration( $fields )
     {
+        if ( function_exists( 'set_time_limit' ) ) {
+            @set_time_limit( 300 );
+        }
+
         /**
          * We assume so far the application is installed
          * then we can launch option service

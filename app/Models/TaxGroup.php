@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Classes\Model;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * @property int    $id
@@ -25,8 +25,8 @@ class TaxGroup extends NsModel
             Product::class => Model::dependant(
                 local_name: 'name',
                 local_index: 'id',
-                foreign_name: 'tax_group_id',
-                foreign_index: 'id',
+                foreign_name: 'name',
+                foreign_index: 'tax_group_id',
             ),
         ];
     }

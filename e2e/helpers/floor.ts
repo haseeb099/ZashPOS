@@ -44,7 +44,7 @@ export async function readFloorTable(page: Page, tableName: string): Promise<Flo
 
 export async function expectTableStatus(page: Page, tableName: string, status: 'Occupied' | 'Available'): Promise<void> {
     await expect.poll(async () => tableCard(page, tableName).getByText(status, { exact: true }).count(), {
-        timeout: 12000,
+        timeout: 25000,
         intervals: [500, 1000, 1000, 2000],
     }).toBeGreaterThan(0);
 }

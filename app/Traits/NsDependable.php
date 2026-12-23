@@ -70,7 +70,7 @@ trait NsDependable
                                 $foreignName = $result->$labelColumn ?? __( 'Undefined Item' );
                             }
                         } else {
-                            $foreignName = $result->$labelColumn ?? __( 'Non-existent Item' );
+                            $foreignName = __( 'Non-existent Item' );
                         }
                     }
 
