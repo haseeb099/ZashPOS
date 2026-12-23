@@ -21,21 +21,18 @@
 
 ## 2. Dependency Vulnerability Audit (`composer audit` & `npm audit`)
 
-Per `AGENTS.md` (*"Do not change the application's dependencies without approval"*), `composer.lock` and `package-lock.json` were **not** modified without owner approval. Both lockfiles were audited on **2026-12-23** and triaged below for owner decision:
+Following owner approval on **2026-12-23**, targeted semver patch updates were applied per `D-023`, bringing **`composer audit` to `0` advisories (`No security vulnerability advisories found.`)**:
 
-### 2.1 PHP Composer Audit (`composer audit --format=json`)
-41 advisories reported across 10 packages (primarily recent Symfony 7.x / Reverb / Guzzle advisories):
-- **High severity (9 advisories):**
-  - `symfony/http-foundation` (`CVE-2026-149628`, `CVE-2026-151726`, `CVE-2026-149603`)
-  - `symfony/http-kernel` (`CVE-2026-149617`)
-  - `symfony/mime` (`CVE-2026-149604`, `CVE-2026-149605`, `CVE-2026-149606`)
-  - `guzzlehttp/guzzle` (1 high advisory)
-  - `laravel/reverb` (1 high, 1 medium, 3 low advisories)
-- **Medium / Low severity:** `symfony/http-client` (7), `symfony/routing` (3), `symfony/mailer` (2), `symfony/error-handler` (1), `league/commonmark` (1), `laravel/pint` (1 dev-only), `predis/predis` (1 low).
-- **Mitigation & Recommended Action (per `D-023`):** Deploy behind Nginx/Cloudflare TLS reverse proxy (mitigates `http-foundation` trusted-header/proxy edge cases), restrict admin/SMTP access, and—once approved by the repository owner—run targeted minor/patch updates:
-  ```bash
-  composer update symfony/http-foundation symfony/http-kernel symfony/mime symfony/http-client symfony/routing symfony/mailer symfony/error-handler guzzlehttp/guzzle laravel/reverb league/commonmark predis/predis --with-dependencies
-  ```
+### 2.1 PHP Composer Audit (`composer audit` — **CLEAN / 0 Advisories**)
+All 41 previously reported advisories across 12 packages were resolved via targeted `composer update --with-dependencies` (`0 installs, 16 updates, 0 removals` — `laravel/framework` kept locked):
+- `guzzlehttp/guzzle`: `7.18.0` -> **`7.19.1`** (`guzzlehttp/psr7`: `2.13.7` -> **`2.13.8`**)
+- `laravel/pint`: `v1.29.3` -> **`v1.33.0`**
+- `laravel/reverb`: `v1.10.2` -> **`v1.15.0`**
+- `league/commonmark`: `2.10.12` -> **`2.11.1`**
+- `predis/predis`: `v3.8.0` -> **`v3.8.2`**
+- `symfony/{console,error-handler,http-client,http-foundation,http-kernel,mailer,mime,process,routing}`: `v7.4.26` -> **`v7.4.27`**
+- `symfony/string`: `v8.2.1` -> **`v8.2.2`**
+- **Post-patch `composer audit` output:** `No security vulnerability advisories found.` (`exit 0`).
 
 ### 2.2 Node / Frontend Audit (`npm audit --json`)
 80 advisories reported (`1 critical`, `71 high`, `3 moderate`, `5 low`):

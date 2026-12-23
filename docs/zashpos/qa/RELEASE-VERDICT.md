@@ -6,7 +6,7 @@
 
 ---
 
-## Release Decision: **GO FOR FIRST UK CUSTOMER DEPLOYMENT** *(Subject to On-Site Physical Hardware Checklist & Optional Approved Composer Security Patch Bump)*
+## Release Decision: **GO FOR FIRST UK CUSTOMER DEPLOYMENT** *(Subject to On-Site Physical Hardware Checklist)*
 
 ZashPOS (Core POS, Accounting, Inventory, Registers, Reporting, **ZashDine** restaurant floor/KDS/modifiers/live Reverb, and **ZashPay** standalone PDQ payment workflow) has passed end-to-end functional, penny-level UK VAT & refund reconciliation, real-time WebSocket, MariaDB 13.1 production staging, security hardening, and full backup/restore disaster recovery qualification.
 
@@ -42,4 +42,4 @@ ZashPOS (Core POS, Accounting, Inventory, Registers, Reporting, **ZashDine** res
 
 1. **Mandatory On-Site Peripheral Sign-Off:** Complete `docs/zashpos/qa/HARDWARE-ACCEPTANCE.md` on the customer's physical counter terminal, thermal receipt printer, RJ11 cash drawer, barcode scanner, standalone PDQ terminal, and KDS tablet before opening live trade.
 2. **Production `.env` & Supervisor Rules:** Follow `docs/zashpos/qa/DEPLOYMENT-QUALIFICATION.md` (`SESSION_DRIVER=file`/`redis`, `CACHE_DRIVER=file`/`redis`, and run `reverb:start` under Supervisor whenever `BROADCAST_DRIVER=reverb`).
-3. **Owner Dependency Policy Decision:** Per `AGENTS.md`, `composer.lock` was not bumped without approval; approve targeted `composer update` for Symfony/Guzzle/Reverb security advisories documented in `docs/zashpos/qa/SECURITY-REVIEW.md` either immediately before or immediately after merging this qualification PR.
+3. **Composer Security Audit Clean (`0` Advisories):** Owner-approved targeted `composer update` (`D-023`) applied on `qa/phase-7-first-customer` (`guzzlehttp/guzzle` `7.19.1`, `laravel/reverb` `v1.15.0`, `laravel/pint` `v1.33.0`, `league/commonmark` `2.11.1`, `predis/predis` `v3.8.2`, `symfony/*` `v7.4.27`, `symfony/string` `v8.2.2`); `composer audit` reports **`No security vulnerability advisories found.`** Open Dependabot PRs left untouched for manual review per owner direction.
