@@ -64,16 +64,16 @@ APP_URL=http://127.0.0.1:8000
 `DB_HOST`, `DB_USERNAME` and `DB_PASSWORD` are not required for SQLite. Then:
 
 ```bash
-php artisan ns:setup --store_name="ZashPOS Demo Store" --admin_username=admin --admin_email=admin@zashpos.test --admin_password='choose-a-password' --no-interaction
+php artisan ns:setup --store_name="ZashPOS Demo Store" --admin_username=admin --admin_email=admin@zashpos.test --admin_password='ChangeMe123!' --no-interaction
 php artisan ns:demo
 npm install
 npm run build
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-The browser installer is the same setup at `/do-setup/` (or open `/wizard`, which redirects there until the app is installed, then to sign-in). Sign-in uses the **username** (`admin`), not the email.
+The browser installer is the same setup at `/do-setup/` (or open `/wizard`, which redirects there until the app is installed, then to sign-in). Passwords must satisfy the strong password policy (minimum 8 characters with uppercase, lowercase, and a digit). Sign-in uses the **username** (`admin`), not the email.
 
-`ns:setup` creates a Walk-in Customer and selects that account for sales when a cashier does not pick someone. `ns:demo` adds categories, a piece unit, a 10% exclusive tax group, a few products with stock, Jane Doe as a sample customer, that same walk-in account, a store cashier (`cashier` / `Password123!`), and a closed register. Walk-in sales stay on Walk-in Customer. The cashier is active and is not sent through a password-reset screen. When the store address and phone are blank, the demo seeder fills `ns_store_address` and `ns_store_phone` so a receipt can show them. Payment types are created by `ns:setup`. Allow Unpaid Orders and Allow Partial Orders default to yes: dine-in can send an unpaid order to the kitchen, and the POS treats that zero-payment submit as a partial order unless partial orders are allowed. A store that wants payment in full can set both to no.
+`ns:setup` creates a Walk-in Customer and selects that account for sales when a cashier does not pick someone. `ns:demo` adds categories, a piece unit, a 10% exclusive tax group, a few products with stock, Jane Doe as a sample customer, that same walk-in account, a store cashier (`cashier`, given a one-time random strong password printed in console unless `ZASHPOS_DEMO_PASSWORD` is set), and a closed register. Walk-in sales stay on Walk-in Customer. The cashier is active and is not sent through a password-reset screen. When the store address and phone are blank, the demo seeder fills `ns_store_address` and `ns_store_phone` so a receipt can show them. Payment types are created by `ns:setup`. Allow Unpaid Orders and Allow Partial Orders default to yes: dine-in can send an unpaid order to the kitchen, and the POS treats that zero-payment submit as a partial order unless partial orders are allowed. A store that wants payment in full can set both to no.
 
 ### MySQL
 

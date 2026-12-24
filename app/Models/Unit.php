@@ -25,7 +25,7 @@ class Unit extends NsModel
         'base_unit' => 'boolean',
     ];
 
-    public function setDepedencies()
+    public function setDependencies()
     {
         return [
             ProductUnitQuantity::class => Model::dependant(
@@ -39,6 +39,11 @@ class Unit extends NsModel
                 )
             ),
         ];
+    }
+
+    public function setDepedencies()
+    {
+        return $this->setDependencies();
     }
 
     protected $guarded = [];

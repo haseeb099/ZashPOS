@@ -45,6 +45,7 @@
                 error: null,
                 refreshedAt: null,
                 busyId: null,
+                refreshSeq: 0,
                 timer: null,
                 echoChannel: null,
                 echoBound: false,
@@ -219,6 +220,8 @@
                 this.connectionHandler = null;
             },
             refresh( silent = false ) {
+                const seq = ++this.refreshSeq;
+
                 if ( ! silent ) {
                     this.loading = true;
                 }
@@ -238,6 +241,10 @@
 
                 nsHttpClient.get( url ).subscribe({
                     next: ( response ) => {
+                        if ( seq !== this.refreshSeq ) {
+                            return;
+                        }
+
                         this.kitchens = response?.data?.kitchens || [];
                         this.tickets = response?.data?.tickets || [];
                         this.refreshedAt = response?.data?.refreshed_at || null;
@@ -245,10 +252,29 @@
                         this.loading = false;
                     },
                     error: ( error ) => {
+                        if ( seq !== this.refreshSeq ) {
+                            return;
+                        }
+
                         this.error = error?.message || labels.unable;
                         this.loading = false;
                     },
                 });
+            },
+            nextAllowedTransitions( status ) {
+                if ( status === 'pending' ) {
+                    return [ 'preparing', 'rejected' ];
+                }
+
+                if ( status === 'preparing' ) {
+                    return [ 'ready', 'rejected' ];
+                }
+
+                if ( status === 'ready' ) {
+                    return [ 'served' ];
+                }
+
+                return [];
             },
             transition( ticket, status ) {
                 if ( this.busyId ) {
@@ -257,9 +283,23 @@
 
                 this.busyId = ticket.id;
                 this.error = null;
+                ++this.refreshSeq;
 
                 nsHttpClient.post( `/api/zash-dine/order-items/${ticket.id}/kitchen-status`, { status } ).subscribe({
-                    next: () => {
+                    next: ( response ) => {
+                        const updatedStatus = response?.data?.item?.status || status;
+
+                        if ( updatedStatus === 'served' || updatedStatus === 'cancelled' ) {
+                            this.tickets = this.tickets.filter( ( row ) => row.id !== ticket.id );
+                        } else {
+                            const target = this.tickets.find( ( row ) => row.id === ticket.id );
+
+                            if ( target ) {
+                                target.status = updatedStatus;
+                                target.allowed_transitions = this.nextAllowedTransitions( updatedStatus );
+                            }
+                        }
+
                         this.busyId = null;
                         this.refresh( true );
                     },

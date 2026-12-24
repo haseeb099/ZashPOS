@@ -85,11 +85,15 @@ class SetupCommand extends Command
         );
 
         if ( $databaseError !== null ) {
-            return $this->error( $databaseError );
+            $this->error( $databaseError );
+
+            return self::FAILURE;
         }
 
         if ( Helper::installed() ) {
-            return $this->error( __( 'ZashPOS is already installed.' ) );
+            $this->error( __( 'ZashPOS is already installed.' ) );
+
+            return self::FAILURE;
         }
 
         $this->setupLanguage();

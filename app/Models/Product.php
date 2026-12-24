@@ -104,7 +104,7 @@ class Product extends NsModel
                 foreign_index: 'product_id',
                 related: Model::related(
                     model: Order::class,
-                    foreign_index: 'product_id',
+                    foreign_index: 'order_id',
                     local_name: 'code'
                 )
             ),

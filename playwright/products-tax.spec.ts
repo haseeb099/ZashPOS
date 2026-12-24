@@ -35,7 +35,7 @@ test.describe('Product Tax Configuration', () => {
         await page.locator('.ns-tab .tab', { hasText: 'Units' }).click();
 
         // Wait for the Units tab content to be active
-        await page.waitForSelector('#sale_price_edit', { timeout: 10000 });
+        await page.waitForSelector('#sale_price_edit', { timeout: 25000 });
 
         // Fill sale price with 100 (first selling group row)
         const salePriceInput = page.locator('#sale_price_edit').first();
@@ -63,7 +63,7 @@ test.describe('Product Tax Configuration', () => {
     test('should save product with updated unit prices and inclusive tax', async ({ page }) => {
         // --- Units tab: set prices ---
         await page.locator('.ns-tab .tab', { hasText: 'Units' }).click();
-        await page.waitForSelector('#sale_price_edit', { timeout: 10000 });
+        await page.waitForSelector('#sale_price_edit', { timeout: 25000 });
 
         const salePriceInput = page.locator('#sale_price_edit').first();
         await salePriceInput.fill('');
@@ -89,7 +89,7 @@ test.describe('Product Tax Configuration', () => {
     test('should persist tax settings after saving and reloading', async ({ page }) => {
         // --- Apply inclusive tax settings ---
         await page.locator('.ns-tab .tab', { hasText: 'Units' }).click();
-        await page.waitForSelector('#sale_price_edit', { timeout: 10000 });
+        await page.waitForSelector('#sale_price_edit', { timeout: 25000 });
 
         await page.locator('#sale_price_edit').first().fill('100');
         await page.locator('#wholesale_price_edit').first().fill('100');

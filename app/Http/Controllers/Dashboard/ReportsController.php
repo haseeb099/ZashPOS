@@ -117,10 +117,14 @@ class ReportsController extends DashboardController
                 $product->product_id . '-' . $product->unit_id => $product,
             ];
         } )->map( function ( $groups ) {
+            $latest = $groups->last();
+
             return [
-                'name' => $groups->first()->name,
-                'unit_name' => $groups->first()->unit_name,
-                'mode' => $groups->first()->mode,
+                'product_id' => $latest->product_id,
+                'unit_id' => $latest->unit_id,
+                'name' => $latest->name,
+                'unit_name' => $latest->unit_name,
+                'mode' => $latest->mode,
                 'unit_price' => $groups->sum( 'unit_price' ),
                 'quantity' => $groups->sum( 'quantity' ),
                 'total_price' => $groups->sum( 'total_price' ),

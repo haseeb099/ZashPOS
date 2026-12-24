@@ -749,76 +749,57 @@ class ModulesService
                 $manifest = json_decode( Storage::disk( 'ns-modules' )->get( ucwords( $namespace ) . DIRECTORY_SEPARATOR . 'manifest.json' ), true );
             }
 
-            /**
-             * let's move all te file
-             * that are excluded.
-             */
-            $exclusionFolders = [];
+            $moduleNamespace = ucwords( $namespace );
+            $excludePatterns = ( is_array( $manifest ) && ! empty( $manifest[ 'exclude' ] ) && is_array( $manifest[ 'exclude' ] ) )
+                ? $manifest[ 'exclude' ]
+                : [];
 
-            if ( $manifest && $manifest[ 'exclude' ] ) {
-                foreach ( $manifest[ 'exclude' ] as $file ) {
-                    $hash = date( 'y' ) . '-' . date( 'm' ) . '-' . date( 'i' ) . '-' . Str::random( 20 );
-                    $path = base_path( 'storage/app/' . $hash );
-                    $originalPath = $moduleDir . Str::of( $file )->start( '/' );
-                    $exclusionFolders[ $originalPath ] = $path;
-
-                    exec( "mkdir $path" );
-                    exec( "mv $originalPath/* $path" );
-                    exec( "mv $originalPath/.* $path" );
-                }
-            }
-
-            $files = Storage::disk( 'ns-modules' )->allFiles( ucwords( $namespace ) );
-
-            /**
-             * if a file is within an exclude
-             * match the looped file, it's skipped
-             */
-            $files = array_values( collect( $files )->filter( function ( $file ) use ( $manifest, $namespace ) {
-                if ( is_array( @$manifest[ 'exclude' ] ) ) {
-                    foreach ( $manifest[ 'exclude' ] as $check ) {
-                        if ( fnmatch( ucwords( $namespace ) . '/' . $check, $file ) ) {
+            $files = [];
+            if ( is_dir( $moduleDir ) ) {
+                $directoryIterator = new \RecursiveDirectoryIterator(
+                    $moduleDir,
+                    \FilesystemIterator::SKIP_DOTS
+                );
+                $filteredIterator = new \RecursiveCallbackFilterIterator(
+                    $directoryIterator,
+                    function ( \SplFileInfo $current ) use ( $moduleDir, $moduleNamespace, $excludePatterns ) {
+                        $relativeInsideModule = str_replace( '\\', '/', substr( $current->getPathname(), strlen( $moduleDir ) + 1 ) );
+                        if ( $relativeInsideModule === '.git' || str_starts_with( $relativeInsideModule, '.git/' ) ) {
                             return false;
                         }
+                        $archiveRelative = $moduleNamespace . '/' . $relativeInsideModule;
+                        foreach ( $excludePatterns as $check ) {
+                            $pattern = $moduleNamespace . '/' . ltrim( str_replace( '\\', '/', (string) $check ), '/' );
+                            if ( fnmatch( $pattern, $archiveRelative ) || fnmatch( rtrim( $pattern, '/*' ), $archiveRelative ) ) {
+                                return false;
+                            }
+                        }
+
+                        return true;
+                    }
+                );
+                foreach ( new \RecursiveIteratorIterator( $filteredIterator ) as $fileInfo ) {
+                    if ( $fileInfo->isFile() ) {
+                        $relativeInsideModule = str_replace( '\\', '/', substr( $fileInfo->getPathname(), strlen( $moduleDir ) + 1 ) );
+                        $files[] = $moduleNamespace . '/' . $relativeInsideModule;
                     }
                 }
-
-                return true;
-            } )->toArray() );
+            }
 
             // create new archive
             $zipArchive = new \ZipArchive;
             $zipArchive->open(
-                storage_path() . DIRECTORY_SEPARATOR . 'module.zip',
+                $zipFile,
                 \ZipArchive::CREATE |
                 \ZipArchive::OVERWRITE
             );
-            $zipArchive->addEmptyDir( ucwords( $namespace ) );
+            $zipArchive->addEmptyDir( $moduleNamespace );
 
-            foreach ( $files as $index => $file ) {
-                /**
-                 * We should avoid to extract git stuff as well
-                 */
-                if (
-                    strpos( $file, $namespace . '/.git' ) === false
-                ) {
-                    $zipArchive->addFile( base_path( 'modules' ) . DIRECTORY_SEPARATOR . $file, $file );
-                }
+            foreach ( $files as $file ) {
+                $zipArchive->addFile( base_path( 'modules' ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $file ), $file );
             }
 
             $zipArchive->close();
-
-            /**
-             * restoring the file & folder that are
-             * supposed to be ignored.
-             */
-            if ( ! empty( $exclusionFolders ) ) {
-                foreach ( $exclusionFolders as $destination => $source ) {
-                    exec( 'mv ' . $source . '/* ' . $destination );
-                    exec( 'mv ' . $source . '/.* ' . $destination );
-                    exec( "rm -rf $source" );
-                }
-            }
 
             return [
                 'path' => $zipFile,
@@ -857,7 +838,39 @@ class ModulesService
         $dir = dirname( $fullPath );
 
         $archive = new \ZipArchive;
-        $archive->open( $fullPath );
+        if ( $archive->open( $fullPath ) !== true ) {
+            if ( is_file( $fullPath ) ) {
+                @unlink( $fullPath );
+            }
+
+            return [
+                'status' => 'error',
+                'message' => __( 'The uploaded file is not a valid ZIP archive.' ),
+            ];
+        }
+
+        for ( $i = 0; $i < $archive->numFiles; $i++ ) {
+            $entryName = (string) $archive->getNameIndex( $i );
+            $normalizedEntry = str_replace( '\\', '/', $entryName );
+            if (
+                $entryName === ''
+                || str_contains( $entryName, "\0" )
+                || str_starts_with( $normalizedEntry, '/' )
+                || preg_match( '/^[A-Za-z]:/', $normalizedEntry )
+                || in_array( '..', explode( '/', $normalizedEntry ), true )
+            ) {
+                $archive->close();
+                if ( is_file( $fullPath ) ) {
+                    @unlink( $fullPath );
+                }
+
+                return [
+                    'status' => 'error',
+                    'message' => __( 'The uploaded archive contains unsafe file paths.' ),
+                ];
+            }
+        }
+
         $archive->extractTo( $dir . DIRECTORY_SEPARATOR . $extractionFolderName );
         $archive->close();
 
@@ -868,7 +881,17 @@ class ModulesService
 
         $directory = Storage::disk( 'ns-modules-temp' )->directories( $extractionFolderName );
 
+        if ( empty( $directory ) ) {
+            $this->clearTemporaryFiles();
+
+            return [
+                'status' => 'danger',
+                'message' => __( 'The uploaded file is not a valid module.' ),
+            ];
+        }
+
         if ( count( $directory ) > 1 ) {
+            $this->clearTemporaryFiles();
             throw new Exception( __( 'Unable to detect the folder from where to perform the installation.' ) );
         }
 
@@ -886,12 +909,25 @@ class ModulesService
 
         if ( in_array( 'config.xml', $files ) ) {
             $file = $extractionFolderName . DIRECTORY_SEPARATOR . $directoryName . DIRECTORY_SEPARATOR . 'config.xml';
+            if ( ! Storage::disk( 'ns-modules-temp' )->exists( $file ) ) {
+                $this->clearTemporaryFiles();
+
+                return [
+                    'status' => 'error',
+                    'message' => __( 'Invalid Module provided.' ),
+                ];
+            }
+
             $xml = new SimpleXMLElement(
-                Storage::disk( 'ns-modules-temp' )->get( $file )
+                Storage::disk( 'ns-modules-temp' )->get( $file ),
+                LIBXML_NONET
             );
 
+            $rawNamespace = isset( $xml->namespace ) ? trim( (string) $xml->namespace ) : '';
+
             if (
-                ! isset( $xml->namespace ) ||
+                $rawNamespace === '' ||
+                ! preg_match( '/^[A-Za-z][A-Za-z0-9]*$/', $rawNamespace ) ||
                 ! isset( $xml->version ) ||
                 ! isset( $xml->name ) ||
                 $xml->getName() != 'module'
@@ -907,8 +943,8 @@ class ModulesService
                 ];
             }
 
-            $moduleNamespace = ucwords( $xml->namespace );
-            $moduleVersion = ucwords( $xml->version );
+            $moduleNamespace = ucwords( $rawNamespace );
+            $moduleVersion = ucwords( trim( (string) $xml->version ) );
 
             /**
              * Check if a similar module already exists
@@ -1013,13 +1049,29 @@ class ModulesService
 
     public function setFilePermissions( array $module )
     {
+        if ( $this->isWindowsOS() ) {
+            return;
+        }
+
         $modulePath = base_path( 'modules' ) . DIRECTORY_SEPARATOR . $module['namespace'];
+        if ( ! is_dir( $modulePath ) ) {
+            return;
+        }
 
-        // Apply 755 permissions to directories
-        exec( "find $modulePath -type d -exec chmod 755 {} +" );
+        @chmod( $modulePath, 0755 );
 
-        // Apply 644 permissions to files
-        exec( "find $modulePath -type f -exec chmod 644 {} +" );
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator( $modulePath, \FilesystemIterator::SKIP_DOTS ),
+            \RecursiveIteratorIterator::SELF_FIRST
+        );
+
+        foreach ( $iterator as $item ) {
+            if ( $item->isDir() ) {
+                @chmod( $item->getPathname(), 0755 );
+            } elseif ( $item->isFile() ) {
+                @chmod( $item->getPathname(), 0644 );
+            }
+        }
     }
 
     /**

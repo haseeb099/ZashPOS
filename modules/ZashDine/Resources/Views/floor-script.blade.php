@@ -264,18 +264,28 @@
                 this.userChannel = null;
             },
             loadFloor( showLoading = true ) {
+                const seq = ( this.loadSeq = ( this.loadSeq || 0 ) + 1 );
+
                 if ( showLoading ) {
                     this.loading = true;
                 }
 
                 nsHttpClient.get( '/api/zash-dine/floor' ).subscribe({
                     next: ( response ) => {
+                        if ( seq !== this.loadSeq ) {
+                            return;
+                        }
+
                         this.areas = response?.data?.areas || [];
                         this.refreshedAt = response?.data?.refreshed_at || null;
                         this.error = null;
                         this.loading = false;
                     },
                     error: ( error ) => {
+                        if ( seq !== this.loadSeq ) {
+                            return;
+                        }
+
                         this.error = error?.message || labels.unable;
                         this.loading = false;
                     },

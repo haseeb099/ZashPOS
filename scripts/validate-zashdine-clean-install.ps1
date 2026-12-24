@@ -8,6 +8,7 @@
 param(
     [string]$CleanRoot = 'D:\Nexo\ZashPOS-clean-phase5',
     [string]$SourceRoot = '',
+    [string]$AdminPassword = 'ZashPosClean#2026!',
     [switch]$SkipClone
 )
 
@@ -135,7 +136,7 @@ php artisan key:generate --force --no-interaction 2>&1 | ForEach-Object { Log "$
 Assert-LastExit 'key:generate'
 
 Log 'Fresh core install via ns:setup (empty database)…'
-php artisan ns:setup --store_name="Phase5 Clean" --admin_username=admin --admin_email=admin@example.com --admin_password=password --language=en --no-interaction 2>&1 | ForEach-Object { Log "$_" }
+php artisan ns:setup --store_name="Phase5 Clean" --admin_username=admin --admin_email=admin@example.com --admin_password="$AdminPassword" --language=en --no-interaction 2>&1 | ForEach-Object { Log "$_" }
 Assert-LastExit 'ns:setup'
 
 # Place ZIP and host validate helpers

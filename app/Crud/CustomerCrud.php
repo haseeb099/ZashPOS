@@ -346,7 +346,13 @@ class CustomerCrud extends CrudService
                 $lastCustomerId = 1;
             }
 
-            $inputs[ 'email' ] = 'customer-' . $lastCustomerId + 1 . '@' . ( $domain[ 'host' ] ?? 'nexopos.com' );
+            $candidateEmail = 'customer-' . ( $lastCustomerId + 1 ) . '@' . ( $domain[ 'host' ] ?? 'nexopos.com' );
+
+            if ( User::where( 'email', $candidateEmail )->exists() ) {
+                $candidateEmail = 'customer-' . Str::lower( Str::random( 10 ) ) . '@' . ( $domain[ 'host' ] ?? 'nexopos.com' );
+            }
+
+            $inputs[ 'email' ] = $candidateEmail;
         }
 
         /**

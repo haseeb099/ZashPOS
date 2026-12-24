@@ -28,7 +28,7 @@ ns.authentication   =   <?php echo json_encode( $authentication );?>;
 ns.base_url         =   '{{ url( "/" ) }}';
 ns.current_route    =   {!! json_encode( request()->route()?->getName() ?? '' ) !!};
 </script>
-@if( env( 'BROADCAST_DRIVER' ) === 'reverb' )
+@if( config( 'broadcasting.default' ) === 'reverb' )
 <script>
 document.addEventListener( 'DOMContentLoaded', () => {
     /**
@@ -37,12 +37,12 @@ document.addEventListener( 'DOMContentLoaded', () => {
      */
     window.Echo = new EchoClass({
         broadcaster: 'reverb',
-        key: '<?php echo env( 'REVERB_APP_KEY' );?>',
-        wsHost: '<?php echo env( 'REVERB_HOST');?>',
-        wsPort: '<?php echo env( 'REVERB_PORT');?>',
-        wssPort: '<?php echo env( 'REVERB_PORT');?>',
-        forceTLS: <?php echo ( env( 'REVERB_SCHEME' ) ?? 'https') === 'https' ? 'true' : 'false';?>,
-        enabledTransports: ['ws'],
+        key: @json( config( 'broadcasting.connections.reverb.key' ) ),
+        wsHost: @json( config( 'broadcasting.connections.reverb.options.host' ) ),
+        wsPort: @json( config( 'broadcasting.connections.reverb.options.port' ) ),
+        wssPort: @json( config( 'broadcasting.connections.reverb.options.port' ) ),
+        forceTLS: @json( (bool) config( 'broadcasting.connections.reverb.options.useTLS', true ) ),
+        enabledTransports: ['ws', 'wss'],
     });
 });
 </script>

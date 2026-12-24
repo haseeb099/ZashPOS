@@ -103,6 +103,7 @@
       <file>./tests/Feature/MediaSettingsTest.php</file>
       <file>./tests/Feature/MediaUploadConfigurationTest.php</file>
       <file>./tests/Feature/NsGastroAuthorMigrationTest.php</file>
+      <file>./tests/Feature/OrderListRefundActionTest.php</file>
       <file>./tests/Feature/PosLayoutSettingsTest.php</file>
       <file>./tests/Feature/PosPermissionIsolationTest.php</file>
       <file>./tests/Feature/PosPinnedProductsTest.php</file>
@@ -126,6 +127,7 @@
       <file>./tests/Feature/UpdateWidgetLayoutTest.php</file>
       <file>./tests/Feature/WidgetServiceTest.php</file>
       <file>./tests/Feature/ZashPosBackupRestoreTest.php</file>
+      <file>./tests/Feature/Phase7SecurityAndIntegrityTest.php</file>
       <file>./tests/Unit/ApiTokenIssuanceSecurityTest.php</file>
       <file>./tests/Unit/ApplicationTestBootstrapTest.php</file>
       <file>./tests/Unit/CrudServicePermissionsTest.php</file>

@@ -10,6 +10,7 @@ use App\Models\Customer;
 use App\Models\Option;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 
 class ResetService
 {
@@ -188,7 +189,18 @@ class ResetService
             Artisan::call( 'ns:cookie generate' );
         }
 
-        exec( 'rm -rf public/storage' );
+        $publicStoragePath = public_path( 'storage' );
+        if ( is_link( $publicStoragePath ) ) {
+            if ( PHP_OS_FAMILY === 'Windows' && is_dir( $publicStoragePath ) ) {
+                @rmdir( $publicStoragePath );
+            } else {
+                @unlink( $publicStoragePath );
+            }
+        } elseif ( is_dir( $publicStoragePath ) ) {
+            File::deleteDirectory( $publicStoragePath );
+        } elseif ( is_file( $publicStoragePath ) ) {
+            @unlink( $publicStoragePath );
+        }
 
         AfterHardResetEvent::dispatch();
 

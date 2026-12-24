@@ -191,6 +191,13 @@ class OrdersService
 
         $customer = $this->__customerIsDefined( $fields );
 
+        if ( (float) $customer->credit_limit_amount > 0 ) {
+            $customer = Customer::query()
+                ->whereKey( $customer->id )
+                ->lockForUpdate()
+                ->firstOrFail();
+        }
+
         /**
          * Building the products. This ensure to links the orinal
          * products alongs with cogs and other details.
@@ -729,9 +736,14 @@ class OrdersService
 
                     /**
                      * If the order has changed the stock. The operation
-                     * that update it should affect the stock as well.
+                     * that update it should affect the stock as well
+                     * when the line belongs to an existing catalog product.
                      */
-                    if ( $order->payment_status !== Order::PAYMENT_HOLD ) {
+                    if (
+                        $order->payment_status !== Order::PAYMENT_HOLD
+                        && $orderProduct->product_id > 0
+                        && Product::whereKey( $orderProduct->product_id )->exists()
+                    ) {
                         $this->productService->stockAdjustment(
                             ProductHistory::ACTION_ADJUSTMENT_RETURN, [
                                 'unit_id' => $orderProduct->unit_id,
@@ -767,16 +779,25 @@ class OrdersService
     public function __checkDiscountValidity( array $fields ): void
     {
         if ( ! empty( @$fields['discount_type'] ) ) {
-            if ( $fields['discount_type'] === 'percentage' && ( floatval( $fields['discount_percentage'] ) < 0 ) || ( floatval( $fields['discount_percentage'] ) > 100 ) ) {
+            if (
+                $fields['discount_type'] === 'percentage'
+                && ( floatval( $fields['discount_percentage'] ?? 0 ) < 0 || floatval( $fields['discount_percentage'] ?? 0 ) > 100 )
+            ) {
                 throw new NotAllowedException( __( 'The percentage discount provided is not valid.' ) );
             } elseif ( $fields['discount_type'] === 'flat' ) {
+                $flatDiscount = floatval( $fields['discount'] ?? 0 );
+
+                if ( $flatDiscount < 0 ) {
+                    throw new NotAllowedException( __( 'The flat discount provided is not valid.' ) );
+                }
+
                 $productsTotal = $fields[ 'products' ]->map( function ( $product ) {
                     return $this->currencyService->define( $product['quantity'] )
                         ->multiplyBy( floatval( $product['unit_price'] ) )
                         ->toFloat();
                 } )->sum();
 
-                if ( $fields['discount'] > $productsTotal ) {
+                if ( $flatDiscount > $productsTotal ) {
                     throw new NotAllowedException( __( 'A discount cannot exceed the sub total value of an order.' ) );
                 }
             }
@@ -1197,6 +1218,8 @@ class OrdersService
             }
         }
 
+        $requestedPaymentStatus = $fields[ 'payment_status' ] ?? null;
+
         /**
          * determine if according to the payment
          * we're free to proceed with that
@@ -1212,24 +1235,36 @@ class OrdersService
                     $this->__ordersOptionDisabled( 'ns_orders_allow_incomplete', 'yes' )
                     || $this->__ordersOptionDisabled( 'ns_orders_allow_unpaid', 'yes' )
                 ) &&
-                $totalPayments === 0
+                $totalPayments <= 0
             ) {
                 throw new NotAllowedException( __( 'Unable to proceed. Unpaid orders aren\'t allowed. This option could be changed on the settings.' ) );
             }
 
             /**
              * We don't want the customer to be able to exceed a credit limit
-             * granted to his account.
+             * granted to his account on any unpaid or partially paid balance.
              */
+            $unpaidBalance = $this->currencyService->define( $total )
+                ->subtractBy( $totalPayments )
+                ->rounded();
+
             if (
                 (float) $customer->credit_limit_amount > 0
-                && $totalPayments === 0
-                && $fields[ 'payment_status' ] !== Order::PAYMENT_HOLD
-                && (float) $customer->credit_limit_amount < (float) $customer->owed_amount + (float) $total ) {
-                throw new NotAllowedException( sprintf(
-                    __( 'By proceeding this order, the customer will exceed the maximum credit allowed for his account: %s.' ),
-                    (string) ns()->currency->fresh( $customer->credit_limit_amount )
-                ) );
+                && $unpaidBalance > 0
+                && $requestedPaymentStatus !== Order::PAYMENT_HOLD
+            ) {
+                $effectiveOwed = $this->__resolveCustomerOwedExcludingOrder( $customer, $order );
+                $projectedOwed = $this->currencyService->define( $effectiveOwed )
+                    ->additionateBy( $unpaidBalance )
+                    ->rounded();
+                $creditLimit = $this->currencyService->define( $customer->credit_limit_amount )->rounded();
+
+                if ( $projectedOwed > $creditLimit ) {
+                    throw new NotAllowedException( sprintf(
+                        __( 'By proceeding this order, the customer will exceed the maximum credit allowed for his account: %s.' ),
+                        (string) ns()->currency->fresh( $customer->credit_limit_amount )
+                    ) );
+                }
             }
         }
 
@@ -1237,10 +1272,8 @@ class OrdersService
             $paymentStatus = Order::PAYMENT_PAID;
         } elseif ( $totalPayments < $total && $totalPayments > 0 ) {
             $paymentStatus = Order::PAYMENT_PARTIALLY;
-        } elseif ( $totalPayments === 0 && ( ! isset( $fields[ 'payment_status' ] ) || ( $fields[ 'payment_status' ] !== Order::PAYMENT_HOLD ) ) ) {
+        } elseif ( $totalPayments <= 0 && $requestedPaymentStatus !== Order::PAYMENT_HOLD ) {
             $paymentStatus = Order::PAYMENT_UNPAID;
-        } elseif ( $totalPayments === 0 && ( isset( $fields[ 'payment_status' ] ) && ( $fields[ 'payment_status' ] === Order::PAYMENT_HOLD ) ) ) {
-            $paymentStatus = Order::PAYMENT_HOLD;
         } else {
             $paymentStatus = Order::PAYMENT_HOLD;
         }
@@ -1262,44 +1295,172 @@ class OrdersService
     }
 
     /**
-     * Estimate flat/variable exclusive order VAT the same way __saveOrderTaxes will,
-     * so payment checks use the tax-inclusive payable before products are persisted.
+     * Resolve authoritative unpaid balance owed by a customer, excluding any
+     * order currently being edited so updates never double-count prior debt
+     * and corrupted negative cached owed_amount values never bypass limits.
+     */
+    private function __resolveCustomerOwedExcludingOrder( Customer $customer, ?Order $editingOrder = null ): float
+    {
+        $unpaidQuery = Order::query()
+            ->where( 'customer_id', $customer->id )
+            ->where( 'payment_status', Order::PAYMENT_UNPAID );
+
+        $partialQuery = Order::query()
+            ->where( 'customer_id', $customer->id )
+            ->where( 'payment_status', Order::PAYMENT_PARTIALLY );
+
+        if ( $editingOrder instanceof Order && $editingOrder->id ) {
+            $unpaidQuery->whereKeyNot( $editingOrder->id );
+            $partialQuery->whereKeyNot( $editingOrder->id );
+        }
+
+        $liveUnpaid = (float) $unpaidQuery->sum( 'total' );
+        $livePartial = abs( (float) $partialQuery->sum( 'change' ) );
+        $liveOwed = $this->currencyService->define( $liveUnpaid )
+            ->additionateBy( $livePartial )
+            ->toFloat();
+
+        if ( $editingOrder instanceof Order && $editingOrder->id ) {
+            return max( 0.0, $liveOwed );
+        }
+
+        return max( 0.0, (float) $customer->owed_amount, $liveOwed );
+    }
+
+    /**
+     * Estimate exclusive VAT (both flat/variable order VAT and product-level VAT)
+     * the same way __saveOrderProducts + __registerTaxes + __computeOrderTotal do,
+     * so payment and credit-limit checks use the true tax-inclusive payable.
      */
     private function __estimateExclusiveOrderTax( array $fields, float $subtotal, float|int $discount ): float
     {
         $taxType = $fields[ 'tax_type' ] ?? null;
         $posVat = $this->optionsService->get( 'ns_pos_vat' );
 
-        if (
-            $taxType !== 'exclusive'
-            || ! in_array( $posVat, [ 'flat_vat', 'variable_vat' ], true )
-            || empty( $fields[ 'taxes' ] )
-            || ! is_array( $fields[ 'taxes' ] )
-        ) {
+        if ( in_array( $posVat, [ 'flat_vat', 'variable_vat' ], true ) ) {
+            if (
+                $taxType !== 'exclusive'
+                || empty( $fields[ 'taxes' ] )
+                || ! is_array( $fields[ 'taxes' ] )
+            ) {
+                return 0.0;
+            }
+
+            $rates = collect( $fields[ 'taxes' ] )
+                ->map( fn( $tax ) => (float) ( $tax[ 'rate' ] ?? 0 ) )
+                ->filter( fn( float $rate ) => $rate > 0 )
+                ->values()
+                ->toArray();
+
+            if ( $rates === [] ) {
+                return 0.0;
+            }
+
+            $taxableBase = $this->currencyService->define( $subtotal )
+                ->subtractBy( $discount )
+                ->toFloat();
+
+            $computed = $this->taxService->getTaxesComputed(
+                tax_type: 'exclusive',
+                rates: $rates,
+                value: $taxableBase
+            );
+
+            return (float) ( $computed[ 'tax' ] ?? 0 );
+        }
+
+        if ( ! $this->productTaxesShouldApply() ) {
             return 0.0;
         }
 
-        $rates = collect( $fields[ 'taxes' ] )
-            ->map( fn( $tax ) => (float) ( $tax[ 'rate' ] ?? 0 ) )
-            ->filter( fn( float $rate ) => $rate > 0 )
-            ->values()
-            ->toArray();
+        $lineTypes = [];
+        $lineTaxesTotal = 0.0;
 
-        if ( $rates === [] ) {
+        foreach ( $fields[ 'products' ] ?? [] as $product ) {
+            if (
+                ( $product[ 'product' ] ?? null ) instanceof Product
+                && $product[ 'product' ]->tax_type !== 'disabled'
+                && ! empty( $product[ 'product' ]->tax_group_id )
+            ) {
+                $taxGroupId = (int) $product[ 'product' ]->tax_group_id;
+                $lineTaxType = $product[ 'product' ]->tax_type ?? 'inclusive';
+            } elseif ( isset( $product[ 'tax_type' ], $product[ 'tax_group_id' ] ) ) {
+                $taxGroupId = (int) $product[ 'tax_group_id' ];
+                $lineTaxType = (string) $product[ 'tax_type' ];
+            } else {
+                $taxGroupId = 0;
+                $lineTaxType = 'disabled';
+            }
+
+            if ( in_array( $lineTaxType, [ 'inclusive', 'exclusive' ], true ) ) {
+                $lineTypes[] = $lineTaxType;
+            }
+
+            $effectiveLineType = $lineTaxType ?: $this->optionsService->get( 'ns_pos_tax_type' );
+
+            if ( $taxGroupId <= 0 || in_array( $effectiveLineType, [ 'disabled', null, '' ], true ) ) {
+                continue;
+            }
+
+            $taxGroup = TaxGroup::find( $taxGroupId );
+
+            if ( ! $taxGroup instanceof TaxGroup ) {
+                continue;
+            }
+
+            $unitPrice = (float) ( $product[ 'unit_price' ] ?? 0 );
+            $quantity = (float) ( $product[ 'quantity' ] ?? 0 );
+
+            if ( $effectiveLineType === 'exclusive' ) {
+                $priceNet = $this->currencyService->define( $unitPrice )->rounded();
+                $priceGross = $this->currencyService->define(
+                    $this->taxService->getPriceWithTaxUsingGroup(
+                        type: 'exclusive',
+                        price: $unitPrice,
+                        group: $taxGroup
+                    )
+                )->rounded();
+            } else {
+                $priceGross = $this->currencyService->define( $unitPrice )->rounded();
+                $priceNet = $this->currencyService->define(
+                    $this->taxService->getPriceWithoutTaxUsingGroup(
+                        type: 'inclusive',
+                        price: $unitPrice,
+                        group: $taxGroup
+                    )
+                )->rounded();
+            }
+
+            $lineTax = $this->currencyService->define( $priceGross )
+                ->subtractBy( $priceNet )
+                ->multiplyBy( $quantity )
+                ->rounded();
+
+            $lineTaxesTotal = $this->currencyService->define( $lineTaxesTotal )
+                ->additionateBy( $lineTax )
+                ->toFloat();
+        }
+
+        $effectiveOrderTaxType = $taxType;
+
+        if ( empty( $effectiveOrderTaxType ) ) {
+            $uniqueTypes = collect( $lineTypes )->unique()->values();
+
+            if ( $uniqueTypes->count() === 1 ) {
+                $effectiveOrderTaxType = (string) $uniqueTypes->first();
+            } else {
+                $configured = $this->optionsService->get( 'ns_pos_tax_type' );
+                $effectiveOrderTaxType = in_array( $configured, [ 'inclusive', 'exclusive' ], true )
+                    ? $configured
+                    : 'inclusive';
+            }
+        }
+
+        if ( $effectiveOrderTaxType !== 'exclusive' ) {
             return 0.0;
         }
 
-        $taxableBase = $this->currencyService->define( $subtotal )
-            ->subtractBy( $discount )
-            ->toFloat();
-
-        $computed = $this->taxService->getTaxesComputed(
-            tax_type: 'exclusive',
-            rates: $rates,
-            value: $taxableBase
-        );
-
-        return (float) ( $computed[ 'tax' ] ?? 0 );
+        return $this->currencyService->define( $lineTaxesTotal )->rounded();
     }
 
     /**
@@ -2326,7 +2487,12 @@ class OrdersService
         $net = max( 0, $net );
 
         $alreadyRefunded = (float) $order->refunds()->sum( 'total' );
-        $collected = min( (float) $order->tendered, max( 0, (float) $order->total ) );
+        $legacyReducedTotal = $this->resolveLegacyReducedRefundTotal( $order );
+        $effectiveOrderTotal = max(
+            0,
+            $this->currencyService->define( (float) $order->total )->additionateBy( $legacyReducedTotal )->rounded()
+        );
+        $collected = min( (float) $order->tendered, $effectiveOrderTotal );
         $refundable = max( 0, $this->currencyService->define( $collected )->subtractBy( $alreadyRefunded )->rounded() );
 
         /**
@@ -2344,7 +2510,7 @@ class OrdersService
             return $fullPrice && $line->getRefundableQuantity() - $quantity <= 0;
         } );
 
-        if ( $returnsEverything && (float) $order->tendered >= (float) $order->total ) {
+        if ( $returnsEverything && (float) $order->tendered >= $effectiveOrderTotal ) {
             $shippingKept = $shippingLeft - $shippingRefund;
             $net = max( 0, $this->currencyService->define( $refundable )->subtractBy( $shippingKept )->rounded() );
         }
@@ -2364,6 +2530,52 @@ class OrdersService
             'allocated_tax' => $allocatedTax,
             'shipping' => $shippingRefund,
         ];
+    }
+
+    /**
+     * Orders refunded before `refunded_quantity` existed already had their
+     * line quantities and order total reduced while recording OrderRefund rows.
+     * Compute the historical refund total that already reduced `$order->total`.
+     */
+    private function resolveLegacyReducedRefundTotal( Order $order ): float
+    {
+        $refunds = $order->refunds()->with( 'refunded_products' )->orderBy( 'id' )->get();
+
+        if ( $refunds->isEmpty() ) {
+            return 0.0;
+        }
+
+        $totalRefundedHistoryQty = (float) $refunds->sum(
+            fn( OrderRefund $refund ) => (float) $refund->refunded_products->sum( 'quantity' )
+        );
+        $trackedRefundedQty = (float) $order->products()->sum( 'refunded_quantity' );
+        $legacyUnitsRemaining = $totalRefundedHistoryQty - $trackedRefundedQty;
+
+        if ( $legacyUnitsRemaining <= 0.00001 ) {
+            return 0.0;
+        }
+
+        $legacyTotal = 0.0;
+
+        foreach ( $refunds as $refund ) {
+            if ( $legacyUnitsRemaining <= 0.00001 ) {
+                break;
+            }
+
+            $refundUnits = (float) $refund->refunded_products->sum( 'quantity' );
+
+            if ( $refundUnits <= 0 ) {
+                $legacyTotal += (float) $refund->total;
+
+                continue;
+            }
+
+            $ratio = min( 1.0, $legacyUnitsRemaining / $refundUnits );
+            $legacyTotal += (float) $refund->total * $ratio;
+            $legacyUnitsRemaining -= $refundUnits * $ratio;
+        }
+
+        return $this->currencyService->define( $legacyTotal )->rounded();
     }
 
     /**
@@ -2408,7 +2620,7 @@ class OrdersService
          */
         $productRefund = new OrderProductRefund;
         $productRefund->condition = $details[ 'condition' ];
-        $productRefund->description = $details[ 'description' ];
+        $productRefund->description = (string) ( $details[ 'description' ] ?? '' );
         $productRefund->unit_price = $details[ 'unit_price' ];
 
         $productRefund->unit_id = $orderProduct->unit_id;
@@ -2725,18 +2937,15 @@ class OrdersService
         /**
          * Refunds no longer reduce the order total. Orders refunded before
          * refunded_quantity existed still carry a reduced total, so their
-         * refunds are added back when computing change.
+         * legacy refunds are added back when computing change.
          */
-        $refundedQuantity = (float) $order->products()->sum( 'refunded_quantity' );
-        $legacyRefunds = $hasRefunds && $refundedQuantity <= 0;
-
-        if ( $legacyRefunds ) {
-            $order->change = Currency::fresh( $order->tendered )
-                ->subtractBy( (float) $order->total + $totalRefunds )
-                ->rounded();
-        } else {
-            $order->change = Currency::fresh( $order->tendered )->subtractBy( $order->total )->rounded();
-        }
+        $legacyReducedTotal = $this->resolveLegacyReducedRefundTotal( $order );
+        $effectiveOrderTotal = Currency::fresh( (float) $order->total )
+            ->additionateBy( $legacyReducedTotal )
+            ->rounded();
+        $order->change = Currency::fresh( $order->tendered )
+            ->subtractBy( $effectiveOrderTotal )
+            ->rounded();
 
         /**
          * Every sold unit returned (or a legacy order reduced to zero) is
@@ -3258,13 +3467,13 @@ class OrdersService
         $rangeStarts = Carbon::parse( $startDate )->toDateTimeString();
         $rangeEnds = Carbon::parse( $endDate )->toDateTimeString();
 
-        $products = OrderProduct::whereHas( 'order', function ( Builder $query ) {
-            $query->whereIn( 'payment_status', Order::REPORTABLE_STATUSES );
+        $products = OrderProduct::whereHas( 'order', function ( Builder $query ) use ( $rangeStarts, $rangeEnds ) {
+            $query->whereIn( 'payment_status', Order::REPORTABLE_STATUSES )
+                ->where( 'created_at', '>=', $rangeStarts )
+                ->where( 'created_at', '<=', $rangeEnds );
         } )
             ->select( $selectedColumns )
-            ->groupByRaw( implode( ', ', $groupColumns ) )
-            ->where( 'created_at', '>=', $rangeStarts )
-            ->where( 'created_at', '<=', $rangeEnds );
+            ->groupByRaw( implode( ', ', $groupColumns ) );
 
         if ( ! empty( $categories ) ) {
             $products->whereIn( 'product_category_id', $categories );

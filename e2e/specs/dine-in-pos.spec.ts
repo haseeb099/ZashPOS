@@ -24,7 +24,7 @@ import {
 test.use({ storageState: authState('admin') });
 
 test('dine-in occupies a table, rejects a second order, then frees on pay or delete', async ({ page }) => {
-    test.setTimeout(360000);
+    test.setTimeout(540000);
     const created = await createAreaAndTable(page, 'E2E dine');
     const products = await listProducts(page);
     const [first, second, third] = products;

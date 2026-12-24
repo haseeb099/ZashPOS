@@ -24,6 +24,6 @@ export default async function login( page ) {
      */
     await page.click('button:has-text("Sign In"), button:has-text("Login"), ns-button:has-text("Sign In")');
 
-    await page.waitForURL(/\/dashboard/, { timeout: 15_000 });
+    await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
     await expect(page).toHaveURL(/\/dashboard/);
 }

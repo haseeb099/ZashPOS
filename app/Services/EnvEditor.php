@@ -67,7 +67,7 @@ class EnvEditor
         }
 
         // Sanitize value
-        if ( is_numeric( $value ) || is_string( $value ) ) {
+        if ( is_numeric( $value ) || is_string( $value ) || $value instanceof \Stringable ) {
             // Remove any newline characters to prevent injection
             $value = str_replace( ["\r", "\n"], '', (string) $value );
 
@@ -121,7 +121,12 @@ class EnvEditor
         $line = $key . '=' . $value;
 
         if ( preg_match( $pattern, $contents ) ) {
-            $contents = (string) preg_replace( $pattern, $line, $contents, 1 );
+            $contents = (string) preg_replace_callback(
+                $pattern,
+                static fn (): string => $line,
+                $contents,
+                1
+            );
         } else {
             if ( $contents !== '' && ! str_ends_with( $contents, "\n" ) ) {
                 $contents .= "\n";

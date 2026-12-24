@@ -10,23 +10,27 @@ jobs:
   laravel-tests:
     runs-on: ubuntu-latest
 
-    steps:  
-    - uses: shivammathur/setup-php@b7d1d9c9a92d8d8463ce36d7f60da34d461724f8
+    steps:
+    - uses: actions/checkout@v4
+    - uses: shivammathur/setup-php@v2
       with:
         php-version: '8.4'
-    - uses: actions/checkout@v2
+        extensions: mbstring, xml, ctype, json, bcmath, pdo_sqlite, pdo_mysql, zip, gd, intl
+        coverage: none
     - name: Copy .env
       run: php -r "file_exists('.env') || copy('.env.example', '.env');"
     - name: Install Dependencies
       run: composer install --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
     - name: Generate key
-      run: php artisan key:generate
-    - name: Create Database File
+      run: php artisan key:generate --no-interaction
+    - name: Create Test SQLite Database File
       run: touch tests/database.sqlite
     - name: Directory Permissions
-      run: chmod -R 777 storage bootstrap/cache
-    - name: Execute tests (Unit and Feature tests) via Artisan
+      run: chmod -R 775 storage bootstrap/cache
+    - name: Execute PHPUnit Suites (Core + ZashDine + ZashPay)
       env:
         DB_CONNECTION: sqlite
-        DB_DATABASE: database/database.sqlite
-      run: php artisan test --stop-on-failure --stop-on-error
+        DB_DATABASE: tests/database.sqlite
+      run: php artisan test --no-coverage --stop-on-failure --stop-on-error
+    - name: Verify ZashDine Reproducible Module Package Build
+      run: php artisan zash-dine:package --no-interaction
