@@ -17,7 +17,7 @@
 | 10 | Security hardening complete (Zip-Slip & shell `exec` RCE removed in `ModulesService`, negative flat discount blocked, spoofed integrated PDQ blocked, simulator blocked in `production`, `AboutSettings` sanitized, `EnvEditor` `$`/`\` safe) + `composer`/`npm` audits documented | `SECURITY-REVIEW.md` | **PASS** |
 | 11 | Performance & unreachable-DB boot hang (`App::installed()`) fixed and benchmarked | `PERFORMANCE-REPORT.md` | **PASS** |
 | 12 | Reproducible `ZashDine` module ZIP package (`zash-dine:package` + `zash-dine:validate-package-install`) verified | `DEPLOYMENT-QUALIFICATION.md` | **PASS** |
-| 13 | Real MariaDB 13.1 (`88` tables) & SQLite `zashpos:backup` -> wipe -> `zashpos:restore` disaster recovery drills passed (`100%` parity) | `BACKUP-RESTORE-PROOF.md` | **PASS** |
+| 13 | Real MariaDB 13.1 (`88` tables, `mysqldump` proof script) & SQLite (`zashpos:backup` -> wipe -> `zashpos:restore`) disaster recovery drills passed (`100%` parity) | `BACKUP-RESTORE-PROOF.md` | **PASS** |
 | 14 | Production-like MariaDB + Mailpit SMTP + database queue + healthcheck (`/up`) + `.env`/Supervisor runbook qualified | `DEPLOYMENT-QUALIFICATION.md` | **PASS** |
 | 15 | On-site physical hardware acceptance checklist & UK customer onboarding runbook prepared | `HARDWARE-ACCEPTANCE.md`, `CUSTOMER-ONBOARDING.md` | **PASS** |
 | 16 | GitHub Actions CI workflows (`laravel.yml`, `build.yml`) and `.github/dependabot.yml` hardened, `vendor/bin/pint --dirty` clean | `CI-FAILURE-ANALYSIS.md`, `RELEASE-VERDICT.md` | **PASS** |
