@@ -84,8 +84,13 @@ sudo supervisorctl reread && sudo supervisorctl update && sudo supervisorctl res
 
 1. Run through `docs/zashpos/qa/HARDWARE-ACCEPTANCE.md` on the physical counter terminal, receipt printer, cash drawer, PDQ, and KDS tablet.
 2. Process and void/refund one `£1.00` test sale, then close & re-open `Till 1` with the real morning cash float (e.g., `£100.00`).
-3. Take the baseline clean production backup:
+3. Take the baseline clean production backup. `php artisan zashpos:backup` supports **SQLite only** and refuses MariaDB/MySQL, so on a MariaDB install use `mysqldump` plus a separate `storage/app` archive (see `docs/zashpos/BACKUP-RESTORE.md`):
    ```bash
-   php artisan zashpos:backup
+   export MYSQL_PWD='<from secret store>'
+   mysqldump --single-transaction --routines --triggers -h127.0.0.1 -uzashpos_app zashpos_prod \
+     > /var/backups/zashpos/db-$(date +%Y%m%d%H%M%S).sql
+   unset MYSQL_PWD
+   tar -czf /var/backups/zashpos/storage-$(date +%Y%m%d%H%M%S).tar.gz -C /var/www/zashpos storage/app
    ```
-4. Enable the twice-daily cron job (`0 3,15 * * * php /var/www/zashpos/artisan zashpos:backup`). The venue is ready for live trading.
+   On an SQLite install, `php artisan zashpos:backup` is the supported command.
+4. Schedule the same dump twice daily (for example a root cron at `0 3,15 * * *` calling a script that runs the commands above), copy the files off the server, and keep a sealed copy of `.env` separately. Do one test restore into a new, empty schema before opening. The venue is ready for live trading.
