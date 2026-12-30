@@ -89,7 +89,7 @@ COPY docker/supervisor/realtime.conf /opt/zashpos/supervisor/realtime.conf
 COPY docker/entrypoint.sh /usr/local/bin/zashpos-entrypoint
 COPY docker/setup.sh /usr/local/bin/zashpos-setup
 
-RUN sed -i 's/\r$//' /usr/local/bin/zashpos-entrypoint /usr/local/bin/zashpos-setup \
+RUN sed -i 's/\r$//' /usr/local/bin/zashpos-entrypoint /usr/local/bin/zashpos-setup /etc/nginx/sites-available/default \
     && chmod 0755 /usr/local/bin/zashpos-entrypoint /usr/local/bin/zashpos-setup \
     && rm -f /etc/nginx/sites-enabled/default /etc/supervisor/conf.d/*.conf \
     && ln -s /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default \
@@ -119,6 +119,8 @@ RUN mkdir -p \
        php artisan ns:translate --symlink --force --no-interaction \
     && APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
        php artisan modules:symlink --no-interaction \
+    && mkdir -p /opt/zashpos/bundled-modules \
+    && cp -a /var/www/html/modules/. /opt/zashpos/bundled-modules/ \
     && ln -sfn /var/www/html/storage/app/public /var/www/html/public/storage \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R ug+rwX storage bootstrap/cache \

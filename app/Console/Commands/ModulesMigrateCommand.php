@@ -6,6 +6,7 @@ use App\Events\AfterMigrationExecutedEvent;
 use App\Exceptions\NotFoundException;
 use App\Services\ModulesService;
 use Illuminate\Console\Command;
+use Throwable;
 
 class ModulesMigrateCommand extends Command
 {
@@ -24,12 +25,6 @@ class ModulesMigrateCommand extends Command
     protected $description = 'Perform a module migration for a specific module.';
 
     /**
-     * Create a new command instance.
-     *
-     * @return void
-     */
-
-    /**
      * @var ModulesService
      */
     protected $modulesService;
@@ -44,10 +39,8 @@ class ModulesMigrateCommand extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return int
      */
-    public function handle()
+    public function handle(): int
     {
         $module = $this->modulesService->get( $this->argument( 'moduleNamespace' ) );
 
@@ -64,22 +57,53 @@ class ModulesMigrateCommand extends Command
         $unmigratedFiles = $this->modulesService->getModuleUnmigratedFiles( $module, $migratedFiles );
 
         if ( count( $unmigratedFiles ) === 0 ) {
-            return $this->info( sprintf(
+            $this->info( sprintf(
                 __( 'There is no migrations to perform for the module "%s"' ),
                 $module[ 'name' ]
             ) );
+
+            return self::SUCCESS;
         }
 
-        $this->withProgressBar( $unmigratedFiles, function ( $file ) use ( $module ) {
-            $response = $this->modulesService->runMigration( $module[ 'namespace' ], $file );
-            AfterMigrationExecutedEvent::dispatch( $module, $response, $file );
-        } );
+        try {
+            foreach ( $unmigratedFiles as $file ) {
+                $response = $this->modulesService->runMigration( $module[ 'namespace' ], $file );
+                AfterMigrationExecutedEvent::dispatch( $module, $response, $file );
 
-        $this->newLine();
+                if ( ( $response[ 'status' ] ?? '' ) !== 'success' ) {
+                    $this->error( $response[ 'message' ] ?? sprintf(
+                        __( 'The module migration failed for "%s".' ),
+                        $module[ 'name' ]
+                    ) );
+
+                    return self::FAILURE;
+                }
+            }
+        } catch ( Throwable $exception ) {
+            $this->error( $exception->getMessage() );
+
+            return self::FAILURE;
+        }
+
+        $remaining = $this->modulesService->getModuleUnmigratedFiles(
+            $module,
+            $this->modulesService->getModuleAlreadyMigratedFiles( $module )
+        );
+
+        if ( count( $remaining ) > 0 ) {
+            $this->error( sprintf(
+                __( 'The module "%s" still has pending migrations.' ),
+                $module[ 'name' ]
+            ) );
+
+            return self::FAILURE;
+        }
 
         $this->info( sprintf(
             __( 'The module migration has successfully been performed for the module "%s"' ),
             $module[ 'name' ]
         ) );
+
+        return self::SUCCESS;
     }
 }

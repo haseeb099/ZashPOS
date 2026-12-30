@@ -2,6 +2,7 @@
 set -euo pipefail
 
 cd /var/www/html
+umask 022
 
 role="${ZASHPOS_ROLE:-web}"
 
@@ -22,6 +23,7 @@ ensure_runtime_dirs() {
         storage/temporary-files/modules \
         storage/snapshots \
         bootstrap/cache \
+        modules \
         public
 
     if [[ ! -f .env ]]; then
@@ -30,6 +32,32 @@ ensure_runtime_dirs() {
 
     chown -R www-data:www-data storage bootstrap/cache
     chmod -R ug+rwX storage bootstrap/cache
+}
+
+seed_bundled_modules() {
+    mkdir -p modules
+
+    if [[ -d /opt/zashpos/bundled-modules ]]; then
+        local bundled
+        for bundled in /opt/zashpos/bundled-modules/*; do
+            [[ -e "${bundled}" ]] || continue
+            local name
+            name="$(basename "${bundled}")"
+            if [[ ! -e "modules/${name}" ]]; then
+                cp -a "${bundled}" "modules/${name}"
+            fi
+        done
+    fi
+
+    chown -R www-data:www-data modules
+    chmod -R ug+rwX modules
+}
+
+link_module_assets() {
+    php artisan modules:symlink --no-interaction
+    if [[ -d public/modules ]]; then
+        chmod 755 public/modules
+    fi
 }
 
 ensure_storage_link() {
@@ -88,6 +116,24 @@ wait_for_database() {
     return 1
 }
 
+require_production_setup_token() {
+    if [[ "${APP_ENV:-}" != "production" ]]; then
+        return 0
+    fi
+
+    if [[ -n "${ZASHPOS_SETUP_TOKEN:-}" ]]; then
+        return 0
+    fi
+
+    local setup_state
+    setup_state="$(php artisan zashpos:setup-state --no-interaction | tr -d '\r')"
+
+    if [[ "${setup_state}" != "installed" ]]; then
+        echo "ZASHPOS_SETUP_TOKEN must be set before the production installer is reachable." >&2
+        exit 1
+    fi
+}
+
 optimize_runtime() {
     if [[ "${ZASHPOS_OPTIMIZE:-true}" == "true" ]]; then
         php artisan config:cache --no-interaction
@@ -97,11 +143,14 @@ optimize_runtime() {
 
 require_app_key
 ensure_runtime_dirs
+seed_bundled_modules
 
 case "${role}" in
     web)
         wait_for_database
         php artisan zashpos:ensure-runtime-tables --no-interaction
+        link_module_assets
+        require_production_setup_token
         ensure_storage_link
         optimize_runtime
         rm -f /etc/supervisor/conf.d/*.conf
@@ -111,6 +160,7 @@ case "${role}" in
     realtime)
         wait_for_database
         php artisan zashpos:ensure-runtime-tables --no-interaction
+        link_module_assets
         ensure_storage_link
         optimize_runtime
         rm -f /etc/supervisor/conf.d/*.conf
@@ -120,6 +170,7 @@ case "${role}" in
     scheduler)
         wait_for_database
         php artisan zashpos:ensure-runtime-tables --no-interaction
+        link_module_assets
         ensure_storage_link
         optimize_runtime
         exec php artisan schedule:run --no-interaction
@@ -127,6 +178,7 @@ case "${role}" in
     setup)
         wait_for_database
         php artisan zashpos:ensure-runtime-tables --no-interaction
+        link_module_assets
         ensure_storage_link
         exec /usr/local/bin/zashpos-setup
         ;;

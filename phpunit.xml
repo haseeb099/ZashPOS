@@ -110,6 +110,7 @@
       <file>./tests/Feature/ProductUnitItemTest.php</file>
       <file>./tests/Feature/ProductionBroadcastConfigTest.php</file>
       <file>./tests/Feature/NorthflankDeploymentConfigTest.php</file>
+      <file>./tests/Feature/NorthflankReviewFixesTest.php</file>
       <file>./tests/Feature/ReportServiceAccountSummaryTest.php</file>
       <file>./tests/Feature/ReportServiceDashboardMonthTest.php</file>
       <file>./tests/Feature/ReportServiceIncomeTest.php</file>

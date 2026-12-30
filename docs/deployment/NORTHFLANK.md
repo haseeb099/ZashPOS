@@ -31,22 +31,34 @@ Redis is not required. Queues, sessions, and cache use MySQL. Reverb runs as a s
 
 ## 1. Persistent storage (required for business files)
 
-Northflank service filesystems are ephemeral. Product images, store logos, receipts/documents, module upload temp files, and snapshots live under `storage/`.
+Northflank service filesystems are ephemeral. Product images, store logos, receipts/documents, module upload temp files, snapshots, and Modules UI uploads are business files. Do not keep them on ephemeral disks.
 
-Create **one Multi Read/Write volume** (access mode `ReadWriteMany`, storage class `nf-multi-rw`, **at least 5 GB**) and attach it to:
+Northflank documents Multi Read/Write volumes (`ReadWriteMany`, storage class `nf-multi-rw`, **minimum 5 GB**) as attachable to multiple services **and jobs**. Available storage classes depend on the region. Before creating any volume:
 
-- `zashpos-web` at `/var/www/html/storage`
-- `zashpos-realtime` at `/var/www/html/storage`
-- `zashpos-scheduler` at `/var/www/html/storage`
-- `zashpos-setup` at `/var/www/html/storage`
+1. In the London project, confirm the volume UI or API offers Multi Read/Write / `nf-multi-rw`.
+2. Confirm both services and jobs can attach that volume (`nfObject.type` is `service` or `job`).
+3. If either check fails, stop. Do not fall back to ephemeral storage.
 
-A Single Read/Write volume can attach to only one workload and is not suitable here.
+Create **one** Multi Read/Write volume and add two mount rules on every workload:
+
+| Workload | Container mount path | Volume mount path |
+| --- | --- | --- |
+| `zashpos-web` | `/var/www/html/storage` | `storage` |
+| `zashpos-web` | `/var/www/html/modules` | `modules` |
+| `zashpos-realtime` | `/var/www/html/storage` | `storage` |
+| `zashpos-realtime` | `/var/www/html/modules` | `modules` |
+| `zashpos-scheduler` | `/var/www/html/storage` | `storage` |
+| `zashpos-scheduler` | `/var/www/html/modules` | `modules` |
+| `zashpos-setup` | `/var/www/html/storage` | `storage` |
+| `zashpos-setup` | `/var/www/html/modules` | `modules` |
+
+A Single Read/Write volume can attach to only one workload and is not suitable here. Do not mount the volume over `/var/www/html`.
+
+The image copies baked ZashDine and ZashPay into `/opt/zashpos/bundled-modules`. On boot, the entrypoint copies any missing baked namespace into `modules/` and never overwrites an existing module directory. That keeps first-party modules present on a first empty volume mount and keeps later Modules UI uploads across web, workers, jobs, and redeploy.
 
 If the sandbox region cannot create a Multi Read/Write volume, stop and ask before using ephemeral storage. The compatible off-platform alternative is S3-compatible object storage such as Cloudflare R2. That path needs application work: NexoPOS media currently writes through `Storage::disk('public')` on the local disk, so R2 is not a drop-in env-only switch.
 
-ZashDine and ZashPay ship in the image under `modules/`. Uploading extra modules through the Modules UI writes into `modules/` on the web container. Those uploads disappear on redeploy unless you also persist `modules/`. Prefer baking first-party modules into the image. If you must persist uploaded modules, mount a second path or include `modules/` in the shared volume plan and re-copy the baked modules after the first mount.
-
-Persistent disks on Northflank Cloud are billed at about $0.12 per GiB-month and count against the sandbox $20 monthly credit. A 5 GB Multi Read/Write volume is therefore a small extra charge, not a free ephemeral disk. Approve that volume before creating it. If the London project UI cannot create `nf-multi-rw`, stop and do not fall back to ephemeral storage.
+Persistent disks on Northflank Cloud are billed at about $0.12 per GiB-month and count against the sandbox $20 monthly credit. A 5 GB Multi Read/Write volume is therefore a small extra charge, not a free ephemeral disk. Approve that volume before creating it.
 
 ## 2. Build settings (all services and jobs)
 
@@ -110,6 +122,14 @@ Add these values yourself (no secret values belong in Git):
 
 Certificate verification stays on. Do not set `MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=false`. The application enables verified TLS whenever `MYSQL_ATTR_SSL_CA` is set.
 
+Before the first deploy, open `zashpos-db` connection details and confirm:
+
+- `TLS_ENABLED` is true
+- `HOST` is the addon hostname, not an IP address
+- the container CA store at `/etc/ssl/certs/ca-certificates.crt` contains the Let's Encrypt / ISRG Root X1 certificate Northflank uses for addon TLS
+
+Connect with that injected `HOST`. Hostname verification fails if the client uses a forwarded IP. Live confirmation against the actual addon is required at deploy time; this repository does not disable verification to work around a mismatch.
+
 PHP-FPM is capped at 6 workers so web + queue + Reverb + scheduler stay under a 32-connection budget.
 
 ## 4. Create `zashpos-web`
@@ -121,7 +141,7 @@ PHP-FPM is capped at 6 workers so web + queue + Reverb + scheduler stay under a 
 5. Health checks:
    - Startup / liveness: HTTP `GET /up` on port 8080
    - Readiness: HTTP `GET /up/ready` on port 8080
-6. Attach the shared storage volume at `/var/www/html/storage`.
+6. Attach the shared volume with both mounts: `/var/www/html/storage` and `/var/www/html/modules`.
 7. Attach the secret group.
 8. Suggested sandbox size: 0.2–0.5 vCPU and 512 MB–1 GB RAM. Raise only with approval.
 
@@ -136,7 +156,7 @@ Northflank terminates HTTPS. Laravel trusts `X-Forwarded-*` so generated URLs an
 3. `ZASHPOS_ROLE=realtime`.
 4. Port: HTTP `8080`, public, WebSocket capable. Northflank HTTPS termination provides WSS.
 5. Health check: TCP or HTTP on port 8080. Reverb accepts connections on that port; `/up` is not served by this role.
-6. Attach the same storage volume and secret group.
+6. Attach the same volume mounts (`storage` and `modules`) and secret group.
 7. Suggested sandbox size: 0.1–0.2 vCPU and 256–512 MB RAM.
 
 Supervisor starts `php artisan reverb:start --host=0.0.0.0 --port=8080` and `php artisan queue:work --sleep=1 --tries=3 --max-time=3600 --memory=128`, and restarts either process if it exits.
@@ -158,18 +178,19 @@ Create a cron job named `zashpos-scheduler`:
 | Schedule | `* * * * *` |
 | Concurrency | Forbid |
 | Command / role | `ZASHPOS_ROLE=scheduler` (runs `php artisan schedule:run`) |
-| Volume | same `/var/www/html/storage` mount if the job UI allows it |
+| Volume | same `storage` and `modules` mounts; confirm the job UI can attach the volume before creating the scheduler |
 
 `Forbid` plus Laravel cache locks prevents overlapping scheduler runs. Database cache is required for those locks across containers.
 
 ## 7. Initial installation (`zashpos-setup`)
 
-Create a **manual** job named `zashpos-setup` with `ZASHPOS_ROLE=setup`.
+Create a **manual** job named `zashpos-setup` with `ZASHPOS_ROLE=setup`. Attach the same `storage` and `modules` volume mounts.
 
 Safe first run (no install):
 
 - Leave `ZASHPOS_RUN_SETUP=false`
 - Confirm the job can reach MySQL over TLS
+- Set `ZASHPOS_SETUP_TOKEN` before `zashpos-web` is made public. Production web refuses to start the installer while the token is empty.
 
 One-time install:
 
@@ -178,18 +199,11 @@ One-time install:
 3. Run the job once
 4. Immediately set `ZASHPOS_RUN_SETUP=false` and delete the admin password from the job environment
 
-The job refuses to install if ZashPOS is already installed. It does not run `ns:demo`.
+The job refuses to install if ZashPOS is already installed. It does not run `ns:demo`. If a previous run left tables without `nexopos_options`, the job exits non-zero and does not rerun `ns:setup`.
 
-Browser installer alternative: open `https://<web-host>/do-setup?setup_token=<ZASHPOS_SETUP_TOKEN>`. After installation, `/do-setup` is blocked by the existing not-installed middleware.
+After a completed install, the job enables ZashDine and ZashPay, runs their migrations, and verifies enabled state plus pending migrations. Any enable or migrate failure exits non-zero. Rerunning the job on an already installed database retries module activation without repeating `ns:setup`.
 
-Then enable modules if the job did not:
-
-```bash
-php artisan modules:enable ZashDine
-php artisan modules:migrate ZashDine
-php artisan modules:enable ZashPay
-php artisan modules:migrate ZashPay
-```
+Browser installer alternative: open `https://<web-host>/do-setup?setup_token=<ZASHPOS_SETUP_TOKEN>`. After installation, `/do-setup` is blocked by the existing not-installed middleware. Production installer routes return 403 until the token is set.
 
 ZashPay integrated PDQ stays disabled until `zash_pay_integrated_enabled` is turned on. The simulator connector is blocked when `APP_ENV=production`.
 
@@ -201,7 +215,7 @@ For a reviewed upgrade:
 
 1. Take a MySQL dump and a `storage/app` archive
 2. Deploy the new image
-3. Run `zashpos-setup` with `ZASHPOS_RUN_MIGRATIONS=true` (runs `migrate --force` and module migrations only)
+3. Run `zashpos-setup` with `ZASHPOS_RUN_MIGRATIONS=true`. The job runs Laravel root `migrate --force`, then `php artisan zashpos:migrate-pending` so nested `database/migrations/{core,create,update}` files execute through `UpdateService` and are recorded in the ZashPOS `migrations` table. It then migrates ZashDine/ZashPay and fails if anything remains pending.
 4. Confirm `/up/ready`, login, POS, Kitchen, and Floor
 
 Never run `migrate:fresh`, `migrate:reset`, or `ns:demo` on this database.
@@ -248,11 +262,13 @@ Northflank addon backups, if enabled on your plan, are additional protection, no
 | Symptom | Check |
 | --- | --- |
 | Web health fails | `APP_KEY` present; MySQL TLS CA path; `/up` vs `/up/ready` |
-| SQLSTATE SSL errors | `MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt`; do not disable verification |
+| SQLSTATE SSL errors | `MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt`; use the addon `HOST`, not an IP; do not disable verification |
 | Login works then CSRF/401 | `APP_URL`, `SANCTUM_STATEFUL_DOMAINS`, `SESSION_SECURE_COOKIE=true` |
+| Installer 403 on a fresh production site | Set `ZASHPOS_SETUP_TOKEN` and pass `?setup_token=` |
 | Kitchen/Floor stay on polling only | Realtime service public, `REVERB_HOST`/`443`/`https`, `REVERB_ALLOWED_ORIGINS` equals the web host, matching `REVERB_APP_KEY` on both services |
 | Mixed content / WS blocked | `REVERB_SCHEME=https` and port 443 |
-| Uploaded images vanish | Shared RWX volume not mounted on web |
+| Uploaded images or modules vanish | Shared RWX volume `storage` and `modules` mounts missing on web |
+| Setup job reports success but ZashDine is disabled | Job logs must show `zashpos:assert-modules-ready`; a non-zero exit is a failed activation |
 | Queue jobs never finish | `zashpos-realtime` queue process running; `QUEUE_CONNECTION=database` |
 | Scheduler never ticks | Cron job schedule `* * * * *`, concurrency Forbid |
 | Too many connections | Keep one web replica, FPM `max_children=6`, one queue worker |

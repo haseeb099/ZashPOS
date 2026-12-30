@@ -515,9 +515,10 @@ return [
     'demo_password' => env( 'ZASHPOS_DEMO_PASSWORD', '' ),
 
     /**
-     * Optional shared secret for the browser installer. When set, /do-setup
+     * Shared secret for the browser installer. When set, /do-setup
      * and /api/setup require the token as ?setup_token= or X-ZashPOS-Setup-Token.
-     * Leave empty for local installs.
+     * Production refuses installer access when this value is empty.
+     * Leave empty only for local installs.
      */
     'setup_token' => env( 'ZASHPOS_SETUP_TOKEN', '' ),
 ];

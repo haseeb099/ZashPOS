@@ -8,31 +8,56 @@ echo "This job never seeds demo data, never resets the database, and never regen
 
 php artisan --version --no-interaction
 
-installed="$(php -r '
-    require "vendor/autoload.php";
-    $app = require "bootstrap/app.php";
-    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-    echo App\Services\Helper::installed() ? "yes" : "no";
-')"
+setup_state="$(php artisan zashpos:setup-state --no-interaction | tr -d '\r')"
 
-if [[ "${installed}" == "yes" ]]; then
+enable_and_verify_modules() {
+    if [[ "${ZASHPOS_ENABLE_MODULES:-true}" != "true" ]]; then
+        echo "ZASHPOS_ENABLE_MODULES is not true; skipping ZashDine and ZashPay activation."
+        return 0
+    fi
+
+    php artisan modules:enable ZashDine --no-interaction
+    php artisan modules:migrate ZashDine --no-interaction
+    php artisan modules:enable ZashPay --no-interaction
+    php artisan modules:migrate ZashPay --no-interaction
+    php artisan modules:symlink --no-interaction
+    php artisan zashpos:assert-modules-ready ZashDine ZashPay --no-interaction
+}
+
+run_pending_migrations() {
+    echo "Running Laravel root migrations, then ZashPOS UpdateService nested migrations."
+    php artisan migrate --force --no-interaction
+    php artisan zashpos:migrate-pending --no-interaction
+}
+
+if [[ "${setup_state}" == "partial" ]]; then
+    echo "Partial ZashPOS schema detected without a completed install." >&2
+    echo "Refusing to rerun ns:setup because nested migrations are not idempotent." >&2
+    echo "Restore a dump or wipe only this disposable database, then rerun a fresh install." >&2
+    exit 1
+fi
+
+if [[ "${setup_state}" == "installed" ]]; then
     echo "ZashPOS is already installed."
     if [[ "${ZASHPOS_RUN_MIGRATIONS:-false}" == "true" ]]; then
-        echo "Running documented upgrade migrations (migrate --force). No migrate:fresh, no seeders."
-        php artisan migrate --force --no-interaction
-        php artisan modules:migrate ZashDine --no-interaction || true
-        php artisan modules:migrate ZashPay --no-interaction || true
+        run_pending_migrations
         echo "Upgrade migrations finished."
-        exit 0
+    else
+        echo "No schema upgrade requested. Set ZASHPOS_RUN_MIGRATIONS=true after reviewing docs/deployment/NORTHFLANK.md."
     fi
-    echo "No install performed. To apply later schema updates, rerun this job with ZASHPOS_RUN_MIGRATIONS=true after reviewing docs/deployment/NORTHFLANK.md."
+    enable_and_verify_modules
     exit 0
+fi
+
+if [[ "${setup_state}" != "empty" ]]; then
+    echo "Unexpected setup state '${setup_state}'." >&2
+    exit 1
 fi
 
 if [[ "${ZASHPOS_RUN_SETUP:-false}" != "true" ]]; then
     echo "Application is not installed."
     echo "Set ZASHPOS_RUN_SETUP=true plus NS_SETUP_STORE_NAME, NS_SETUP_ADMIN_USERNAME, NS_SETUP_ADMIN_EMAIL, and NS_SETUP_ADMIN_PASSWORD to run a one-time ns:setup."
-    echo "The browser installer remains available at /do-setup until installation completes."
+    echo "The browser installer remains available at /do-setup until installation completes, and production requires ZASHPOS_SETUP_TOKEN."
     exit 0
 fi
 
@@ -54,11 +79,6 @@ php artisan ns:setup \
     --language="${NS_SETUP_LANGUAGE:-en}" \
     --no-interaction
 
-if [[ "${ZASHPOS_ENABLE_MODULES:-true}" == "true" ]]; then
-    php artisan modules:enable ZashDine --no-interaction || true
-    php artisan modules:migrate ZashDine --no-interaction || true
-    php artisan modules:enable ZashPay --no-interaction || true
-    php artisan modules:migrate ZashPay --no-interaction || true
-fi
+enable_and_verify_modules
 
 echo "Installation finished. Disable ZASHPOS_RUN_SETUP before the next job run. Demo seeding was not executed."
