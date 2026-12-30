@@ -6,6 +6,7 @@ use App\Services\Helper;
 use App\Services\ModulesService;
 use Exception;
 use Illuminate\Console\Command;
+use Illuminate\Http\JsonResponse;
 
 class ModuleEnableCommand extends Command
 {
@@ -36,29 +37,39 @@ class ModuleEnableCommand extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return int
      */
-    public function handle()
+    public function handle(): int
     {
         try {
             if ( ! Helper::installed() ) {
-                return $this->error( __( 'NexoPOS is not installed, unable to proceed.' ) );
+                $this->error( __( 'NexoPOS is not installed, unable to proceed.' ) );
+
+                return self::FAILURE;
             }
 
             $result = $this->modulesService->enable( $this->argument( 'identifier' ) );
+
+            if ( $result instanceof JsonResponse ) {
+                $result = $result->getData( true );
+            }
 
             /**
              * we'll configure the response
              * according to the result.
              */
-            if ( $result[ 'status' ] === 'success' ) {
+            if ( is_array( $result ) && ( $result[ 'status' ] ?? '' ) === 'success' ) {
                 $this->info( $result[ 'message' ] );
-            } else {
-                $this->error( $result[ 'message' ] );
+
+                return self::SUCCESS;
             }
+
+            $this->error( is_array( $result ) ? ( $result[ 'message' ] ?? __( 'Unable to enable the module.' ) ) : __( 'Unable to enable the module.' ) );
+
+            return self::FAILURE;
         } catch ( Exception $exception ) {
             $this->error( $exception->getMessage() );
+
+            return self::FAILURE;
         }
     }
 }

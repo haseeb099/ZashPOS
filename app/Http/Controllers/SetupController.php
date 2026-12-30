@@ -30,7 +30,7 @@ class SetupController extends Controller
     public function wizard( Request $request )
     {
         if ( ! Helper::installed() ) {
-            return redirect()->route( 'ns.do-setup' );
+            return redirect()->route( 'ns.do-setup', $request->query() );
         }
 
         if ( Auth::check() ) {

@@ -38,10 +38,10 @@ document.addEventListener( 'DOMContentLoaded', () => {
     window.Echo = new EchoClass({
         broadcaster: 'reverb',
         key: @json( config( 'broadcasting.connections.reverb.key' ) ),
-        wsHost: @json( config( 'broadcasting.connections.reverb.options.host' ) ),
-        wsPort: @json( config( 'broadcasting.connections.reverb.options.port' ) ),
-        wssPort: @json( config( 'broadcasting.connections.reverb.options.port' ) ),
-        forceTLS: @json( (bool) config( 'broadcasting.connections.reverb.options.useTLS', true ) ),
+        wsHost: @json( config( 'broadcasting.connections.reverb.client.host', config( 'broadcasting.connections.reverb.options.host' ) ) ),
+        wsPort: @json( config( 'broadcasting.connections.reverb.client.port', config( 'broadcasting.connections.reverb.options.port' ) ) ),
+        wssPort: @json( config( 'broadcasting.connections.reverb.client.port', config( 'broadcasting.connections.reverb.options.port' ) ) ),
+        forceTLS: @json( (bool) config( 'broadcasting.connections.reverb.client.useTLS', config( 'broadcasting.connections.reverb.options.useTLS', true ) ) ),
         enabledTransports: ['ws', 'wss'],
     });
 });

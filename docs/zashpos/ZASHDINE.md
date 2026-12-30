@@ -141,7 +141,7 @@ Configure receipt columns under invoice settings (`ns_invoice_receipt_column_a` 
 
 ## Deployment readiness
 
-See [DEPLOYMENT.md](DEPLOYMENT.md), [REMOTE-STAGING.md](REMOTE-STAGING.md), [BACKUP-RESTORE.md](BACKUP-RESTORE.md), and [RELEASE-ROLLBACK.md](RELEASE-ROLLBACK.md). Local staging proves ZIP Modules upload, workflow smoke, and SQLite backup restore; remote host/TLS and MySQL dump drills remain blocked on access. Hardware print/tablet gates remain as in the table above. Client subscription billing is specified only in [CLIENT-SUBSCRIPTION-BILLING.md](CLIENT-SUBSCRIPTION-BILLING.md) (D-021).
+See [DEPLOYMENT.md](DEPLOYMENT.md), [REMOTE-STAGING.md](REMOTE-STAGING.md), [NORTHFLANK.md](../deployment/NORTHFLANK.md), [BACKUP-RESTORE.md](BACKUP-RESTORE.md), and [RELEASE-ROLLBACK.md](RELEASE-ROLLBACK.md). Local staging proves ZIP Modules upload, workflow smoke, and SQLite backup restore; remote host/TLS and MySQL dump drills remain blocked on access. Hardware print/tablet gates remain as in the table above. Client subscription billing is specified only in [CLIENT-SUBSCRIPTION-BILLING.md](CLIENT-SUBSCRIPTION-BILLING.md) (D-021). Northflank persists `modules/` on the shared Multi Read/Write volume and seeds the baked ZashDine files into an empty mount so Kitchen/Floor assets and later module uploads survive redeploy. The setup job fails closed if ZashDine cannot be enabled or migrated.
 
 ## Status
 Phases 0–4, packaging (PR #32), and deployment-readiness (PR #33 → master `a08b5c589`) are merged. Remote staging continues on `phase-5-remote-staging` — Phase 5 completion boxes stay unticked while remote TLS, MySQL restore on staging, hardware, and ESC/POS gaps remain.
