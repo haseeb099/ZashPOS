@@ -46,6 +46,8 @@ return [
             'driver' => 'database',
             'table' => 'cache',
             'connection' => null,
+            'lock_connection' => null,
+            'lock_table' => 'cache_locks',
         ],
 
         'file' => [

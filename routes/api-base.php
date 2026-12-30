@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\SetupController;
 use App\Http\Middleware\ClearRequestCacheMiddleware;
+use App\Http\Middleware\EnsureSetupTokenMiddleware;
 use App\Http\Middleware\InstalledStateMiddleware;
 use App\Http\Middleware\NotInstalledStateMiddleware;
 use Illuminate\Routing\Middleware\SubstituteBindings;
@@ -52,6 +53,7 @@ Route::prefix( 'setup' )
     ->middleware( [
         ClearRequestCacheMiddleware::class,
         NotInstalledStateMiddleware::class,
+        EnsureSetupTokenMiddleware::class,
     ] )
     ->group( function () {
         Route::get( 'check-database', [ SetupController::class, 'checkExistingCredentials' ] );

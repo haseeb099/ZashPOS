@@ -6,6 +6,7 @@ use App\Http\Middleware\CheckApplicationHealthMiddleware;
 use App\Http\Middleware\CheckMigrationStatus;
 use App\Http\Middleware\ClearRequestCacheMiddleware;
 use App\Http\Middleware\EncryptCookies;
+use App\Http\Middleware\EnsureSetupTokenMiddleware;
 use App\Http\Middleware\InstalledStateMiddleware;
 use App\Http\Middleware\KillSessionIfNotInstalledMiddleware;
 use App\Http\Middleware\LoadLangMiddleware;
@@ -32,12 +33,15 @@ use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
  */
 $middleware->redirectGuestsTo( fn() => route( 'ns.login' ) );
 
+$middleware->trustProxies( at: '*' );
+
 /**
  * We'll list here all aliased middleware.
  */
 $middleware->alias( [
     'ns.not-installed' => NotInstalledStateMiddleware::class,
     'ns.installed' => InstalledStateMiddleware::class,
+    'ns.setup-token' => EnsureSetupTokenMiddleware::class,
     'ns.clear-cache' => ClearRequestCacheMiddleware::class,
     'auth' => Authenticate::class,
     'auth.basic' => AuthenticateWithBasicAuth::class,

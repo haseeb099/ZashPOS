@@ -10,6 +10,7 @@ use App\Http\Middleware\Authenticate;
 use App\Http\Middleware\CheckApplicationHealthMiddleware;
 use App\Http\Middleware\CheckMigrationStatus;
 use App\Http\Middleware\ClearRequestCacheMiddleware;
+use App\Http\Middleware\EnsureSetupTokenMiddleware;
 use App\Http\Middleware\HandleCommonRoutesMiddleware;
 use App\Http\Middleware\InstalledStateMiddleware;
 use App\Http\Middleware\NotInstalledStateMiddleware;
@@ -62,6 +63,7 @@ Route::middleware( [
 Route::middleware( [
     NotInstalledStateMiddleware::class,
     ClearRequestCacheMiddleware::class,
+    EnsureSetupTokenMiddleware::class,
 ] )->group( function () {
     Route::prefix( '/do-setup/' )->group( function () {
         Route::get( '', [ SetupController::class, 'welcome' ] )->name( 'ns.do-setup' );

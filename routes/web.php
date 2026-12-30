@@ -3,6 +3,8 @@
 use App\Events\BeforeStartWebRouteEvent;
 use App\Http\Controllers\DevController;
 use App\Http\Controllers\SetupController;
+use App\Http\Middleware\EnsureSetupTokenMiddleware;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -74,4 +76,16 @@ Route::get( '/up', function () {
     return response( 'OK', 200 )->header( 'Content-Type', 'text/plain' );
 } );
 
-Route::get( 'wizard', [ SetupController::class, 'wizard' ] )->name( 'ns.wizard' );
+Route::get( '/up/ready', function () {
+    try {
+        DB::connection()->getPdo();
+
+        return response( 'OK', 200 )->header( 'Content-Type', 'text/plain' );
+    } catch ( Throwable $exception ) {
+        return response( 'UNAVAILABLE', 503 )->header( 'Content-Type', 'text/plain' );
+    }
+} );
+
+Route::get( 'wizard', [ SetupController::class, 'wizard' ] )
+    ->middleware( EnsureSetupTokenMiddleware::class )
+    ->name( 'ns.wizard' );

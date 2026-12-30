@@ -513,4 +513,11 @@ return [
      * empty, a new demo cashier gets a random password printed by ns:demo.
      */
     'demo_password' => env( 'ZASHPOS_DEMO_PASSWORD', '' ),
+
+    /**
+     * Optional shared secret for the browser installer. When set, /do-setup
+     * and /api/setup require the token as ?setup_token= or X-ZashPOS-Setup-Token.
+     * Leave empty for local installs.
+     */
+    'setup_token' => env( 'ZASHPOS_SETUP_TOKEN', '' ),
 ];
